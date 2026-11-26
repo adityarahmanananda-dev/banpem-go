@@ -167,7 +167,7 @@
         exportForm.action = link.getAttribute("data-export-url");
         if (link.hasAttribute("data-versi")) {
           versiWrap.style.display = "";
-          exportForm.versi.value = "rencana";
+          exportForm.versi.value = "real";
         } else {
           versiWrap.style.display = "none";
         }

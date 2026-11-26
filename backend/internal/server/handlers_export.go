@@ -20,8 +20,8 @@ func exportParams(r *http.Request) (tgl time.Time, orientasi, versi string) {
 		orientasi = "landscape"
 	}
 	versi = r.URL.Query().Get("versi")
-	if versi != "real" {
-		versi = "rencana"
+	if versi != "rencana" {
+		versi = "real"
 	}
 	return
 }

@@ -34,12 +34,14 @@ func (s *Server) versiInfo(ctx context.Context, id int64, versi string) versiInf
 	}
 	total := s.Store.TotalTurun(ctx, id)
 	vi := versiInfo{Nominal: nominal, TotalTurun: total, Versi: "rencana", Base: nominal}
-	if versi == "real" {
+	vi.ShowTabs = nominal > 0 && total < nominal
+	// Default ke tampilan real/aktual saat dana belum turun 100%, agar angka
+	// yang tampil sama dengan saldo rekening yang sebenarnya (dan dashboard).
+	if versi == "real" || (versi != "rencana" && vi.ShowTabs) {
 		vi.Versi = "real"
 	}
-	vi.ShowTabs = nominal > 0 && total < nominal
-	if vi.ShowTabs && vi.Versi == "real" {
-		vi.Base = s.Store.FirstPencairanNominal(ctx, id)
+	if vi.Versi == "real" {
+		vi.Base = s.Store.RealSaldoBase(ctx, id)
 	}
 	return vi
 }

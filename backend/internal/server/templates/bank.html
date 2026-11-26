@@ -92,7 +92,9 @@
           <td colspan="4" class="text-end">TOTAL</td>
           <td class="text-end">{{fmtMoney .TotKredit}}</td>
           <td class="text-end">{{fmtMoney .TotDebit}}</td>
-          <td class="text-end">Saldo Akhir: {{fmtMoney .SaldoAkhir}}</td>
+          <td class="text-end">Saldo Akhir: {{fmtMoney .SaldoAkhir}}
+            {{if .PajakBelum}}<div class="small fw-normal text-muted">({{fmtMoney .SaldoKotor}} − pajak belum disetor {{fmtMoney .PajakBelum}})</div>{{end}}
+          </td>
           <td></td>
           <td></td>
         </tr>

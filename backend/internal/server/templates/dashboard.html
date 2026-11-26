@@ -57,6 +57,7 @@
   <div class="col-6 col-md-6 col-xl">
     <div class="card text-center h-100"><div class="card-body py-2">
       <div class="text-muted small">Saldo Bank</div><div class="fw-bold">{{fmtMoney .TotalSaldoBank}}</div>
+      <div class="small text-muted">net setelah pajak belum disetor</div>
     </div></div>
   </div>
 </div>
@@ -91,7 +92,7 @@
       </div>
       <div class="card-body small">
         <div class="d-flex justify-content-between"><span class="text-muted">Saldo Berjalan</span><b>{{fmtMoney $s.SaldoBKU}}</b></div>
-        <div class="d-flex justify-content-between"><span class="text-muted">Saldo Bank</span><b>{{fmtMoney $s.SaldoBank}}</b></div>
+        <div class="d-flex justify-content-between"><span class="text-muted">Saldo Bank <span class="text-body-tertiary">(net pajak)</span></span><b>{{fmtMoney $s.SaldoBank}}</b></div>
         <div class="d-flex justify-content-between"><span class="text-muted">Nominal</span><b>{{if $s.Nominal}}{{fmtMoney $s.Nominal}}{{else}}-{{end}}</b></div>
         <div class="d-flex justify-content-between"><span class="text-muted">Dana Turun</span><b>{{fmtMoney $s.TotalTurun}}</b></div>
         <div class="d-flex justify-content-between"><span class="text-muted">Bank / No. Rekening</span><b>{{$s.NamaRekening}} {{$s.NomorRekening}}</b></div>

@@ -50,26 +50,33 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 			bantuanID = 0
 		}
 	}
+	// Saldo dihitung ulang dari mutasi (bukan kolom saldo tersimpan) agar sama
+	// persis dengan Buku Kas Umum / Buku Kas Bank. Basis saldo real adalah total
+	// seluruh pencairan (semua tahap), fallback ke saldo awal bila belum ada
+	// pencairan.
 	rows, err := s.Store.Pool.Query(ctx, `SELECT b.id, b.nama, b.nama_sekolah, b.nama_rekening, b.nomor_rekening, b.bank, b.nominal,
 		COALESCE(sa.saldo_awal,0) AS saldo_awal,
 		COALESCE(pc.total,0) AS total_turun,
 		COALESCE(ls.debit,0) AS total_debit,
 		COALESCE(ls.kredit,0) AS total_kredit,
-		COALESCE(le.saldo,0) AS saldo_bku,
+		(CASE WHEN COALESCE(pc.total,0) > 0 THEN COALESCE(pc.total,0) ELSE COALESCE(sa.saldo_awal,0) END)
+			- COALESCE(ls.debit,0) + COALESCE(ls.kredit,0) AS saldo_bku,
 		COALESCE(i.cnt,0) AS invoice_count,
 		COALESCE(i.total,0) AS total_belanja,
 		COALESCE(ip.total,0) AS total_pajak,
 		COALESCE(jg.total,0) AS jasa_giro,
-		COALESCE(be.saldo,0) AS saldo_bank
+		(CASE WHEN COALESCE(pc.total,0) > 0 THEN COALESCE(pc.total,0) ELSE COALESCE(sa.saldo_awal,0) END)
+			- COALESCE(bs.debit,0) + COALESCE(bs.kredit,0)
+			- GREATEST(COALESCE(ip.total,0) - COALESCE(sp.total,0), 0) AS saldo_bank
 		FROM bantuan b
 		LEFT JOIN saldo_awal sa ON sa.bantuan_id=b.id
 		LEFT JOIN (SELECT bantuan_id, SUM(nominal) total FROM pencairan_hibah GROUP BY bantuan_id) pc ON pc.bantuan_id=b.id
 		LEFT JOIN (SELECT bantuan_id, SUM(debit) debit, SUM(kredit) kredit FROM trx_ledger GROUP BY bantuan_id) ls ON ls.bantuan_id=b.id
-		LEFT JOIN LATERAL (SELECT saldo FROM trx_ledger WHERE bantuan_id=b.id ORDER BY nomor DESC LIMIT 1) le ON true
+		LEFT JOIN (SELECT bantuan_id, SUM(debit) debit, SUM(kredit) kredit FROM trx_bank_ledger GROUP BY bantuan_id) bs ON bs.bantuan_id=b.id
+		LEFT JOIN (SELECT bantuan_id, SUM(debit) total FROM trx_ledger WHERE jenis_transaksi='setor_pajak' GROUP BY bantuan_id) sp ON sp.bantuan_id=b.id
 		LEFT JOIN (SELECT bantuan_id, COUNT(*) cnt, SUM(bruto) total FROM trx_invoice GROUP BY bantuan_id) i ON i.bantuan_id=b.id
 		LEFT JOIN (SELECT bantuan_id, SUM(nilai_ppn)+SUM(nilai_pph) total FROM trx_invoice GROUP BY bantuan_id) ip ON ip.bantuan_id=b.id
 		LEFT JOIN (SELECT bantuan_id, SUM(nominal) total FROM jasa_giro GROUP BY bantuan_id) jg ON jg.bantuan_id=b.id
-		LEFT JOIN LATERAL (SELECT saldo FROM trx_bank_ledger WHERE bantuan_id=b.id ORDER BY nomor DESC LIMIT 1) be ON true
 		WHERE ($1 = 0 OR b.id = $1)
 		ORDER BY b.id`, bantuanID)
 	if err != nil {
@@ -155,15 +162,28 @@ func (s *Server) summary(ctx context.Context, id int64, b *store.Bantuan) *bantu
 	}
 	sm.TotalTurun = s.Store.TotalTurun(ctx, id)
 	sm.JasaGiro = s.Store.TotalJasaGiro(ctx, id)
+	var bankDebit, bankKredit, setorPajak int64
 	_ = s.Store.Pool.QueryRow(ctx, `SELECT
 		(SELECT COALESCE(SUM(debit),0) FROM trx_ledger WHERE bantuan_id=$1),
 		(SELECT COALESCE(SUM(kredit),0) FROM trx_ledger WHERE bantuan_id=$1),
-		(SELECT saldo FROM trx_ledger WHERE bantuan_id=$1 ORDER BY nomor DESC LIMIT 1),
-		(SELECT saldo FROM trx_bank_ledger WHERE bantuan_id=$1 ORDER BY nomor DESC LIMIT 1),
+		(SELECT COALESCE(SUM(debit),0) FROM trx_bank_ledger WHERE bantuan_id=$1),
+		(SELECT COALESCE(SUM(kredit),0) FROM trx_bank_ledger WHERE bantuan_id=$1),
 		(SELECT COUNT(*) FROM trx_invoice WHERE bantuan_id=$1),
 		(SELECT COALESCE(SUM(bruto),0) FROM trx_invoice WHERE bantuan_id=$1),
-		(SELECT COALESCE(SUM(nilai_ppn),0)+COALESCE(SUM(nilai_pph),0) FROM trx_invoice WHERE bantuan_id=$1)`,
-		id).Scan(&sm.TotalDebit, &sm.TotalKredit, &sm.SaldoBKU, &sm.SaldoBank, &sm.InvoiceCount, &sm.TotalBelanja, &sm.TotalPajak)
+		(SELECT COALESCE(SUM(nilai_ppn),0)+COALESCE(SUM(nilai_pph),0) FROM trx_invoice WHERE bantuan_id=$1),
+		(SELECT COALESCE(SUM(debit),0) FROM trx_ledger WHERE bantuan_id=$1 AND jenis_transaksi='setor_pajak')`,
+		id).Scan(&sm.TotalDebit, &sm.TotalKredit, &bankDebit, &bankKredit, &sm.InvoiceCount, &sm.TotalBelanja, &sm.TotalPajak, &setorPajak)
+	// Saldo real dihitung ulang dari mutasi, sama seperti halaman BKU/Bank.
+	base := sm.TotalTurun
+	if base <= 0 {
+		base = sm.SaldoAwal
+	}
+	pajakBelum := sm.TotalPajak - setorPajak
+	if pajakBelum < 0 {
+		pajakBelum = 0
+	}
+	sm.SaldoBKU = base - sm.TotalDebit + sm.TotalKredit
+	sm.SaldoBank = base - bankDebit + bankKredit - pajakBelum
 	_ = s.Store.Pool.QueryRow(ctx, `SELECT
 		(SELECT COUNT(*) FROM kegiatan WHERE bantuan_id=$1),
 		(SELECT COUNT(*) FROM sub_kegiatan sk JOIN kegiatan k ON k.id=sk.kegiatan_id WHERE k.bantuan_id=$1),

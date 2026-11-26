@@ -144,6 +144,7 @@ func (s *Store) SaldoAsOf(ctx context.Context, bantuanID int64, table string, tg
 	}
 	defer rows.Close()
 	running := int64(0)
+	sawBase := false
 	for rows.Next() {
 		var jenis string
 		var d, k int64
@@ -152,8 +153,24 @@ func (s *Store) SaldoAsOf(ctx context.Context, bantuanID int64, table string, tg
 		}
 		if jenis == "saldo_awal" {
 			running = base
+			sawBase = true
 		} else {
 			running = running - d + k
+		}
+	}
+	// Baris saldo_awal hanya mewakili pencairan pertama. Tambahkan pencairan
+	// tahap berikutnya yang sudah turun pada/before tanggal pemeriksaan agar
+	// saldo aktual ikut terhitung.
+	var totalPencairan int64
+	if err := s.Pool.QueryRow(ctx, `SELECT COALESCE(SUM(nominal),0) FROM pencairan_hibah
+		WHERE bantuan_id=$1 AND tanggal<=$2`, bantuanID, tgl).Scan(&totalPencairan); err == nil && totalPencairan > 0 {
+		if sawBase {
+			first := s.FirstPencairanNominal(ctx, bantuanID)
+			if totalPencairan > first {
+				running += totalPencairan - first
+			}
+		} else {
+			running += totalPencairan
 		}
 	}
 	return running

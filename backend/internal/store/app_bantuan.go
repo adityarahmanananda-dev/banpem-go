@@ -235,6 +235,15 @@ func (s *Store) FirstPencairanNominal(ctx context.Context, bantuanID int64) int6
 	return v
 }
 
+// RealSaldoBase adalah saldo awal untuk tampilan real/aktual: total seluruh
+// pencairan (semua tahap). Bila belum ada pencairan, dipakai saldo awal.
+func (s *Store) RealSaldoBase(ctx context.Context, bantuanID int64) int64 {
+	if total := s.TotalTurun(ctx, bantuanID); total > 0 {
+		return total
+	}
+	return SaldoAwalValue(ctx, s.Pool, bantuanID)
+}
+
 func (s *Store) CreatePencairan(ctx context.Context, bantuanID int64, p Pencairan) error {
 	return s.WithBantuanTx(ctx, bantuanID, func(tx Tx) error {
 		if p.Nominal <= 0 || p.Tanggal == nil {
