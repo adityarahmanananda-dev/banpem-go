@@ -62,6 +62,67 @@
   </div>
 </div>
 
+<div class="row g-3 mb-3">
+  <div class="col-12 col-md-4">
+    <div class="card text-center h-100 border-warning"><div class="card-body py-2">
+      <div class="text-muted small">Pajak Harus Disetor</div>
+      <div class="fw-bold text-warning-emphasis">{{fmtMoney .Pajak.HarusSetor}}</div>
+    </div></div>
+  </div>
+  <div class="col-12 col-md-4">
+    <div class="card text-center h-100 border-success"><div class="card-body py-2">
+      <div class="text-muted small">Pajak Sudah Disetor</div>
+      <div class="fw-bold text-success">{{fmtMoney .Pajak.SudahSetor}}</div>
+    </div></div>
+  </div>
+  <div class="col-12 col-md-4">
+    <div class="card text-center h-100 border-danger"><div class="card-body py-2">
+      <div class="text-muted small">Pajak Belum Disetor</div>
+      <div class="fw-bold text-danger">{{fmtMoney .Pajak.BelumSetor}}</div>
+    </div></div>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header fw-bold d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div><i class="bi bi-receipt"></i> Rincian Pajak{{if .SelectedBantuanName}} — {{.SelectedBantuanName}}{{end}}</div>
+    {{if .SelectedBantuanID}}
+    <a href="/bantuan/{{.SelectedBantuanID}}/rekap-pajak" class="btn btn-outline-primary btn-sm"><i class="bi bi-pie-chart"></i> Buka Rekap Pajak</a>
+    {{end}}
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Jenis Pajak</th>
+          <th class="text-end">Harus Disetor</th>
+          <th class="text-end">Sudah Disetor</th>
+          <th class="text-end">Belum Disetor</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Pajak.Rows}}
+        <tr>
+          <td>{{.Jenis}}</td>
+          <td class="text-end">{{fmtMoney .HarusSetor}}</td>
+          <td class="text-end">{{fmtMoney .SudahSetor}}</td>
+          <td class="text-end{{if .BelumSetor}} text-danger fw-semibold{{end}}">{{fmtMoney .BelumSetor}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+      <tfoot class="table-light fw-bold">
+        <tr>
+          <td>TOTAL</td>
+          <td class="text-end">{{fmtMoney .Pajak.HarusSetor}}</td>
+          <td class="text-end">{{fmtMoney .Pajak.SudahSetor}}</td>
+          <td class="text-end">{{fmtMoney .Pajak.BelumSetor}}</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+  {{if not .SelectedBantuanID}}<div class="card-footer small text-muted">Pilih salah satu bantuan untuk membuka detail Rekap Pajak.</div>{{end}}
+</div>
+
 <div class="card mb-3">
   <div class="card-header fw-bold"><i class="bi bi-bar-chart"></i> Realisasi Belanja 12 Bulan Terakhir{{if .SelectedBantuanName}} — {{.SelectedBantuanName}}{{end}}</div>
   <div class="card-body">
@@ -97,6 +158,9 @@
         <div class="d-flex justify-content-between"><span class="text-muted">Dana Turun</span><b>{{fmtMoney $s.TotalTurun}}</b></div>
         <div class="d-flex justify-content-between"><span class="text-muted">Bank / No. Rekening</span><b>{{$s.NamaRekening}} {{$s.NomorRekening}}</b></div>
         <div class="d-flex justify-content-between"><span class="text-muted">Jumlah Tagihan</span><b>{{$s.InvoiceCount}}</b></div>
+        <div class="d-flex justify-content-between"><span class="text-muted">Pajak Harus Disetor</span><b>{{fmtMoney $s.TotalPajak}}</b></div>
+        <div class="d-flex justify-content-between"><span class="text-muted">Pajak Sudah Disetor</span><b>{{fmtMoney $s.TotalSetorPajak}}</b></div>
+        <div class="d-flex justify-content-between"><span class="text-muted">Pajak Belum Disetor</span><b class="{{if $s.PajakBelumSetor}}text-danger{{end}}">{{fmtMoney $s.PajakBelumSetor}}</b></div>
         <div class="mt-2">
           <div class="progress" style="height:6px" role="progressbar" aria-label="Dana turun terhadap nominal" aria-valuenow="{{pct $s.TotalTurun (int64p $s.Nominal)}}" aria-valuemin="0" aria-valuemax="100">
             <div class="progress-bar" style="width: {{pct $s.TotalTurun (int64p $s.Nominal)}}%"></div>

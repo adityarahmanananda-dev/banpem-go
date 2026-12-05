@@ -456,3 +456,117 @@ func (s *Store) TotalPemungutan(ctx context.Context, bantuanID int64) int64 {
 	}
 	return v
 }
+
+// TaxJenisList adalah urutan jenis pajak pada ringkasan pajak dashboard.
+var TaxJenisList = []string{"PPN", "PPh 21", "PPh 22", "PPh 23", "PPh 4 Ayat 2"}
+
+// PajakRingkas adalah ringkasan satu jenis pajak: kewajiban (harus disetor),
+// realisasi penyetoran (sudah disetor), dan sisanya (belum disetor).
+type PajakRingkas struct {
+	Jenis      string
+	HarusSetor int64
+	SudahSetor int64
+	BelumSetor int64
+}
+
+// PajakRekap adalah ringkasan pajak per jenis beserta totalnya.
+type PajakRekap struct {
+	Rows       []PajakRingkas
+	HarusSetor int64
+	SudahSetor int64
+	BelumSetor int64
+}
+
+// pajakSetorRow adalah satu baris rekap_pajak yang sudah disetor, dipakai
+// untuk menghitung realisasi penyetoran per jenis pajak.
+type pajakSetorRow struct {
+	Jenis   string
+	Uraian  string
+	Invoice Invoice
+}
+
+// hitungPajakRekap menghitung ringkasan pajak dari daftar tagihan dan baris
+// penyetoran. Nilai diambil dari nilai pajak tiap tagihan (bukan nominal
+// ledger) agar konsisten dengan Rekap Pajak.
+func hitungPajakRekap(invoices []Invoice, setoran []pajakSetorRow) PajakRekap {
+	idx := make(map[string]int, len(TaxJenisList))
+	out := PajakRekap{Rows: make([]PajakRingkas, len(TaxJenisList))}
+	for i, jenis := range TaxJenisList {
+		out.Rows[i] = PajakRingkas{Jenis: jenis}
+		idx[jenis] = i
+	}
+	for _, inv := range invoices {
+		for i, jenis := range TaxJenisList {
+			out.Rows[i].HarusSetor += TaxValueForJenis(inv, jenis)
+		}
+	}
+	for _, s := range setoran {
+		jenis := s.Jenis
+		if jenis == "" {
+			jenis = InferJenisPajak(s.Uraian)
+		}
+		i, ok := idx[jenis]
+		if !ok {
+			continue
+		}
+		out.Rows[i].SudahSetor += TaxValueForJenis(s.Invoice, jenis)
+	}
+	for i := range out.Rows {
+		row := &out.Rows[i]
+		row.BelumSetor = row.HarusSetor - row.SudahSetor
+		if row.BelumSetor < 0 {
+			row.BelumSetor = 0
+		}
+		out.HarusSetor += row.HarusSetor
+		out.SudahSetor += row.SudahSetor
+		out.BelumSetor += row.BelumSetor
+	}
+	return out
+}
+
+// RekapPajakDashboard menghitung data pajak yang harus disetor dan sudah
+// disetor per jenis untuk dashboard. bantuanID=0 berarti semua bantuan.
+func (s *Store) RekapPajakDashboard(ctx context.Context, bantuanID int64) (PajakRekap, error) {
+	rows, err := s.Pool.Query(ctx, `SELECT nilai_ppn, nilai_pph, jenis_pph
+		FROM trx_invoice WHERE ($1 = 0 OR bantuan_id = $1)`, bantuanID)
+	if err != nil {
+		return PajakRekap{}, err
+	}
+	var invoices []Invoice
+	for rows.Next() {
+		var inv Invoice
+		if err := rows.Scan(&inv.NilaiPPN, &inv.NilaiPPH, &inv.JenisPPH); err != nil {
+			rows.Close()
+			return PajakRekap{}, err
+		}
+		invoices = append(invoices, inv)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return PajakRekap{}, err
+	}
+	rows.Close()
+
+	rows, err = s.Pool.Query(ctx, `SELECT rp.jenis_pajak, COALESCE(l.uraian,''),
+			COALESCE(i.nilai_ppn,0), COALESCE(i.nilai_pph,0), i.jenis_pph
+		FROM rekap_pajak rp
+		LEFT JOIN trx_invoice i ON i.id = rp.invoice_id
+		LEFT JOIN trx_ledger l ON l.id = rp.setor_ledger_id
+		WHERE rp.setor_ledger_id IS NOT NULL AND ($1 = 0 OR rp.bantuan_id = $1)`, bantuanID)
+	if err != nil {
+		return PajakRekap{}, err
+	}
+	defer rows.Close()
+	var setoran []pajakSetorRow
+	for rows.Next() {
+		var r pajakSetorRow
+		if err := rows.Scan(&r.Jenis, &r.Uraian, &r.Invoice.NilaiPPN, &r.Invoice.NilaiPPH, &r.Invoice.JenisPPH); err != nil {
+			return PajakRekap{}, err
+		}
+		setoran = append(setoran, r)
+	}
+	if err := rows.Err(); err != nil {
+		return PajakRekap{}, err
+	}
+	return hitungPajakRekap(invoices, setoran), nil
+}

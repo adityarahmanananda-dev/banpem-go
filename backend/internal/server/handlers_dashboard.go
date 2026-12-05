@@ -9,23 +9,25 @@ import (
 )
 
 type dashboardStat struct {
-	ID            int64
-	Nama          string
-	NamaSekolah   string
-	NamaRekening  string
-	NomorRekening string
-	Bank          string
-	Nominal       *int64
-	SaldoAwal     int64
-	TotalTurun    int64
-	TotalDebit    int64
-	TotalKredit   int64
-	SaldoBKU      int64
-	InvoiceCount  int64
-	TotalBelanja  int64
-	TotalPajak    int64
-	JasaGiro      int64
-	SaldoBank     int64
+	ID              int64
+	Nama            string
+	NamaSekolah     string
+	NamaRekening    string
+	NomorRekening   string
+	Bank            string
+	Nominal         *int64
+	SaldoAwal       int64
+	TotalTurun      int64
+	TotalDebit      int64
+	TotalKredit     int64
+	SaldoBKU        int64
+	InvoiceCount    int64
+	TotalBelanja    int64
+	TotalPajak      int64
+	TotalSetorPajak int64
+	PajakBelumSetor int64
+	JasaGiro        int64
+	SaldoBank       int64
 }
 
 func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
@@ -64,6 +66,7 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		COALESCE(i.cnt,0) AS invoice_count,
 		COALESCE(i.total,0) AS total_belanja,
 		COALESCE(ip.total,0) AS total_pajak,
+		COALESCE(sp.total,0) AS total_setor_pajak,
 		COALESCE(jg.total,0) AS jasa_giro,
 		(CASE WHEN COALESCE(pc.total,0) > 0 THEN COALESCE(pc.total,0) ELSE COALESCE(sa.saldo_awal,0) END)
 			- COALESCE(bs.debit,0) + COALESCE(bs.kredit,0)
@@ -89,9 +92,13 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		var st dashboardStat
 		if err := rows.Scan(&st.ID, &st.Nama, &st.NamaSekolah, &st.NamaRekening, &st.NomorRekening, &st.Bank, &st.Nominal,
 			&st.SaldoAwal, &st.TotalTurun, &st.TotalDebit, &st.TotalKredit, &st.SaldoBKU,
-			&st.InvoiceCount, &st.TotalBelanja, &st.TotalPajak, &st.JasaGiro, &st.SaldoBank); err != nil {
+			&st.InvoiceCount, &st.TotalBelanja, &st.TotalPajak, &st.TotalSetorPajak, &st.JasaGiro, &st.SaldoBank); err != nil {
 			s.fail(w, r, err, "/")
 			return
+		}
+		st.PajakBelumSetor = st.TotalPajak - st.TotalSetorPajak
+		if st.PajakBelumSetor < 0 {
+			st.PajakBelumSetor = 0
 		}
 		stats = append(stats, st)
 	}
@@ -120,6 +127,10 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 			maxMonthly = m.Total
 		}
 	}
+	pajak, err := s.Store.RekapPajakDashboard(ctx, bantuanID)
+	if err != nil {
+		log.Printf("dashboard pajak: %v", err)
+	}
 	data := struct {
 		baseView
 		Stats               []dashboardStat
@@ -130,6 +141,7 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		TotalRealisasi      int64
 		TotalSaldoBKU       int64
 		TotalSaldoBank      int64
+		Pajak               store.PajakRekap
 		BantuanOptions      []store.Bantuan
 		SelectedBantuanID   int64
 		SelectedBantuanName string
@@ -143,6 +155,7 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		TotalRealisasi:      totalRealisasi,
 		TotalSaldoBKU:       totalSaldoBKU,
 		TotalSaldoBank:      totalSaldoBank,
+		Pajak:               pajak,
 		BantuanOptions:      bantuanList,
 		SelectedBantuanID:   bantuanID,
 		SelectedBantuanName: selectedBantuanName,
