@@ -68,8 +68,16 @@ func TestIntegrationPostgres(t *testing.T) {
 	}); err != ErrTaxAlreadyDeposited {
 		t.Fatalf("setor ganda: err=%v", err)
 	}
-	if err := st.UpdateInvoice(ctx, bid, iid, inv); err != ErrInvoiceHasTaxDeposit {
-		t.Fatalf("edit setelah setor: err=%v", err)
+	// Edit non-pajak (nilai pajak tidak berubah) tetap diizinkan meski pajak
+	// sudah disetor, misalnya koreksi komponen realisasi atau uraian.
+	if err := st.UpdateInvoice(ctx, bid, iid, inv); err != nil {
+		t.Fatalf("edit setelah setor dengan pajak sama: err=%v", err)
+	}
+	// Edit yang mengubah nilai pajak harus tetap ditolak.
+	invChanged := inv
+	invChanged.Bruto = 20_000_000
+	if err := st.UpdateInvoice(ctx, bid, iid, invChanged); err != ErrInvoiceHasTaxDeposit {
+		t.Fatalf("edit yang mengubah pajak setelah setor: err=%v", err)
 	}
 	if err := st.DeleteInvoice(ctx, bid, iid); err != ErrInvoiceHasTaxDeposit {
 		t.Fatalf("hapus setelah setor: err=%v", err)
