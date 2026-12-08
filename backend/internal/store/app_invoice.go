@@ -230,6 +230,33 @@ func checkInvoiceHasTaxDeposit(ctx context.Context, q Querier, invoiceID int64) 
 	return nil
 }
 
+// sameInvoiceTax membandingkan nilai pajak hasil hitung ulang dengan nilai
+// pajak tersimpan pada invoice.
+func sameInvoiceTax(inv Invoice, ppn, pph int64, jenisPPH string) bool {
+	oldJenis := ""
+	if inv.JenisPPH != nil {
+		oldJenis = *inv.JenisPPH
+	}
+	return inv.NilaiPPN == ppn && inv.NilaiPPH == pph && oldJenis == jenisPPH
+}
+
+// checkInvoiceTaxEditAllowed mengizinkan edit invoice yang pajaknya sudah
+// disetor selama nilai pajak dan jenis PPh tidak berubah. Ini penting agar
+// koreksi non-pajak (mis. komponen realisasi, uraian) tetap bisa dilakukan
+// tanpa merusak data setoran yang sudah ada.
+func checkInvoiceTaxEditAllowed(ctx context.Context, q Querier, invoiceID int64, inv Invoice, ppn, pph int64, jenisPPH string) error {
+	var deposited bool
+	if err := q.QueryRow(ctx, `SELECT EXISTS(
+		SELECT 1 FROM rekap_pajak WHERE invoice_id=$1 AND setor_ledger_id IS NOT NULL)`,
+		invoiceID).Scan(&deposited); err != nil {
+		return err
+	}
+	if deposited && !sameInvoiceTax(inv, ppn, pph, jenisPPH) {
+		return ErrInvoiceHasTaxDeposit
+	}
+	return nil
+}
+
 // CreateInvoice membuat tagihan baru lengkap dengan entri BKU + Bank dan
 // realisasi, semuanya dalam satu transaksi.
 func (s *Store) CreateInvoice(ctx context.Context, bantuanID int64, in InvoiceInput) (int64, error) {
@@ -356,7 +383,13 @@ func (s *Store) UpdateInvoice(ctx context.Context, bantuanID, iid int64, in Invo
 		if inv.BantuanID != bantuanID {
 			return ErrNotFound
 		}
-		if err := checkInvoiceHasTaxDeposit(ctx, tx, iid); err != nil {
+		res := tax.Hitung(in.Bruto, in.JenisMenu, in.FlagPpn, in.FlagPph, in.KategoriNarasumber, in.TarifPPH)
+		ppn, pph := hitungPajakEfektif(in, res)
+		jenisPPH := ""
+		if res.JenisPPH != nil {
+			jenisPPH = *res.JenisPPH
+		}
+		if err := checkInvoiceTaxEditAllowed(ctx, tx, iid, inv, ppn, pph, jenisPPH); err != nil {
 			return err
 		}
 		if err := checkDuplicateInvoiceNo(ctx, tx, bantuanID, in.NomorBukti, iid); err != nil {
@@ -385,15 +418,9 @@ func (s *Store) UpdateInvoice(ctx context.Context, bantuanID, iid int64, in Invo
 			return err
 		}
 
-		res := tax.Hitung(in.Bruto, in.JenisMenu, in.FlagPpn, in.FlagPph, in.KategoriNarasumber, in.TarifPPH)
-		ppn, pph := hitungPajakEfektif(in, res)
 		jenisAdmin := NormalizeJenisBiayaAdmin(in.JenisBiayaAdmin)
 		admin := AdminFee(b.Bank, in.Bank, jenisAdmin)
 		nettoFinal := in.Bruto - ppn - pph - admin
-		jenisPPH := ""
-		if res.JenisPPH != nil {
-			jenisPPH = *res.JenisPPH
-		}
 		if _, err := tx.Exec(ctx, `UPDATE trx_invoice SET
 			tanggal=$1, nomor_bukti=$2, uraian=$3, bruto=$4, jenis_menu=$5, flag_ppn=$6,
 			flag_pph=$7, kategori_narasumber=$8, dpp=$9, dpp_nilai_lain=$10, nilai_ppn=$11,
