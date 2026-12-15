@@ -68,16 +68,20 @@ type ledgerReportRow struct {
 	Saldo   int64
 }
 
-// buildLedgerReport membuat laporan BKU/Bank. base adalah nilai baris
-// 'saldo_awal' sesuai versi aktif (total hibah di rencana, pencairan pertama
-// di real); saldo berjalan dihitung ulang dari base. jenisBKU = "sap"
-// (tampilan apa adanya) atau "bruto" (satu baris per transaksi dengan nilai
-// bruto, tanpa pecahan PPN/PPh/biaya admin).
-func (s *Server) buildLedgerReport(ctx context.Context, b *store.Bantuan, table string, base int64, tglCetak time.Time, jenisBKU string) (export.Report, error) {
+// buildLedgerReport membuat laporan BKU/Bank. Baris dan saldo mengikuti versi
+// aktif: rencana memakai nominal penuh di baris saldo_awal, sedangkan real
+// menampilkan entri pencairan bertanggal. base adalah nilai baris 'saldo_awal'
+// (nominal di rencana, saldo awal manual bila belum ada pencairan, 0 bila baris
+// pencairan yang menjadi dasar). jenisBKU = "sap" (tampilan apa adanya) atau
+// "bruto" (satu baris per transaksi dengan nilai bruto, tanpa pecahan
+// PPN/PPh/biaya admin).
+func (s *Server) buildLedgerReport(ctx context.Context, b *store.Bantuan, table string, vi versiInfo, tglCetak time.Time, jenisBKU string) (export.Report, error) {
 	rows, err := store.ListLedger(ctx, s.Store.Pool, b.ID, table)
 	if err != nil {
 		return export.Report{}, err
 	}
+	rows = ledgerRowsForVersi(rows, vi)
+	base := vi.Base
 	brutoMode := jenisBKU == "bruto"
 	brutoByInvoice := map[int64]int64{}
 	if brutoMode {
@@ -148,7 +152,10 @@ func (s *Server) buildLedgerReport(ctx context.Context, b *store.Bantuan, table 
 			if brutoMode {
 				// Satu baris per transaksi: kredit dikosongkan dan nilai
 				// tagihan memakai bruto, bukan netto setelah potongan.
-				kredit = 0
+				// Entri pencairan tetap ditampilkan sebagai dana masuk.
+				if e.JenisTransaksi != "pencairan" {
+					kredit = 0
+				}
 				if e.JenisTransaksi == "pembayaran" && e.InvoiceID != nil {
 					if v, ok := brutoByInvoice[*e.InvoiceID]; ok {
 						debit = v

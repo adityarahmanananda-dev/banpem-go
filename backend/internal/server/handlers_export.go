@@ -102,7 +102,7 @@ func (s *Server) ledgerExport(w http.ResponseWriter, r *http.Request, table, kin
 	if jenisBKU != "bruto" {
 		jenisBKU = "sap"
 	}
-	rep, err := s.buildLedgerReport(r.Context(), &b, table, vi.Base, tgl, jenisBKU)
+	rep, err := s.buildLedgerReport(r.Context(), &b, table, vi, tgl, jenisBKU)
 	if err != nil {
 		s.fail(w, r, err, "/")
 		return

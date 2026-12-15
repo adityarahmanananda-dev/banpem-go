@@ -56,7 +56,7 @@
       </thead>
       <tbody id="ledgerTbody" data-bantuan="{{.Bantuan.ID}}" data-table="bank" data-url="/bantuan/{{.Bantuan.ID}}/bank/reorder">
         {{range .Rows}}
-        <tr class="{{if eq .JenisTransaksi "pembayaran"}}table-primary{{else if eq .JenisTransaksi "setor_pajak"}}table-warning{{else if eq .JenisTransaksi "saldo_awal"}}table-info{{end}}{{if eq .JenisTransaksi "saldo_awal"}} no-drag{{end}}" data-id="{{.ID}}">
+        <tr class="{{if eq .JenisTransaksi "pembayaran"}}table-primary{{else if eq .JenisTransaksi "setor_pajak"}}table-warning{{else if eq .JenisTransaksi "saldo_awal"}}table-info{{else if eq .JenisTransaksi "pencairan"}}table-success{{end}}{{if or (eq .JenisTransaksi "saldo_awal") (eq .JenisTransaksi "pencairan")}} no-drag{{end}}" data-id="{{.ID}}">
           <td class="text-center">{{.Nomor}}</td>
           <td>{{if .Tanggal}}{{dateID .Tanggal}}{{end}}</td>
           <td class="text-break">{{.NomorBukti}}</td>
@@ -68,7 +68,7 @@
           <td class="text-end">{{if .Debit}}{{fmtMoney .Debit}}{{else}}-{{end}}</td>
           <td class="text-end">{{fmtMoney .SaldoDisp}}</td>
           <td class="text-center urutan-col d-none">
-            {{if ne .JenisTransaksi "saldo_awal"}}
+            {{if and (ne .JenisTransaksi "saldo_awal") (ne .JenisTransaksi "pencairan")}}
             <div class="btn-group btn-group-sm">
               <button type="button" class="btn btn-outline-secondary btn-urutan-up" title="Naik"><i class="bi bi-chevron-up"></i></button>
               <button type="button" class="btn btn-outline-secondary btn-urutan-down" title="Turun"><i class="bi bi-chevron-down"></i></button>

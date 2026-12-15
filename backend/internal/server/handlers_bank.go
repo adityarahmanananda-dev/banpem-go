@@ -26,6 +26,7 @@ func (s *Server) handleBank(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err, "/")
 		return
 	}
+	rows = ledgerRowsForVersi(rows, vi)
 	views := applyVersion(rows, vi.Base)
 	from, to := dateRangeFromQuery(r)
 	if from != nil || to != nil {

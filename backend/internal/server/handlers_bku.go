@@ -18,6 +18,7 @@ type versiInfo struct {
 	ShowTabs   bool
 	Versi      string
 	Base       int64
+	Pencairan  []store.Pencairan
 }
 
 func (s *Server) versiInfo(ctx context.Context, id int64, versi string) versiInfo {
@@ -33,15 +34,24 @@ func (s *Server) versiInfo(ctx context.Context, id int64, versi string) versiInf
 		}
 	}
 	total := s.Store.TotalTurun(ctx, id)
-	vi := versiInfo{Nominal: nominal, TotalTurun: total, Versi: "rencana", Base: nominal}
-	vi.ShowTabs = nominal > 0 && total < nominal
-	// Default ke tampilan real/aktual saat dana belum turun 100%, agar angka
-	// yang tampil sama dengan saldo rekening yang sebenarnya (dan dashboard).
+	pencairan, _ := s.Store.ListPencairan(ctx, id)
+	vi := versiInfo{Nominal: nominal, TotalTurun: total, Versi: "rencana", Base: nominal, Pencairan: pencairan}
+	// Tab Real/Rencana 100% juga ditampilkan saat dana sudah turun penuh tetapi
+	// pencairannya lebih dari satu tahap, karena tanggal pencairan tiap tahap
+	// tetap memengaruhi saldo berjalan versi real.
+	vi.ShowTabs = nominal > 0 && (total < nominal || len(pencairan) > 1)
+	// Default ke tampilan real/aktual saat dana belum turun 100% atau multi tahap,
+	// agar angka yang tampil sama dengan saldo rekening yang sebenarnya.
 	if versi == "real" || (versi != "rencana" && vi.ShowTabs) {
 		vi.Versi = "real"
 	}
 	if vi.Versi == "real" {
-		vi.Base = s.Store.RealSaldoBase(ctx, id)
+		if len(pencairan) > 0 {
+			// Saldo berjalan dihitung dari entri pencairan bertanggal.
+			vi.Base = 0
+		} else {
+			vi.Base = store.SaldoAwalValue(ctx, s.Store.Pool, id)
+		}
 	}
 	return vi
 }
@@ -53,9 +63,10 @@ type ledgerView struct {
 }
 
 // applyVersion menghitung ulang saldo berjalan untuk tab aktif. Base adalah
-// nilai baris 'saldo_awal': total hibah (nominal) di tab rencana, atau nilai
-// pencairan pertama di tab real. Baris saldo_awal hanya mengisi kolom SALDO;
-// kolom kredit dibiarkan kosong.
+// saldo awal untuk baris 'saldo_awal' (total hibah di tab rencana, atau saldo
+// awal manual saat belum ada pencairan). Di tab real dengan pencairan, baris
+// saldo_awal diganti entri pencairan bertanggal dan base = 0. Baris saldo_awal
+// hanya mengisi kolom SALDO; kolom kredit dibiarkan kosong.
 func applyVersion(rows []store.Ledger, base int64) []ledgerView {
 	out := make([]ledgerView, 0, len(rows))
 	running := base
@@ -91,6 +102,7 @@ func (s *Server) handleBKU(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err, "/")
 		return
 	}
+	rows = ledgerRowsForVersi(rows, vi)
 	views := applyVersion(rows, vi.Base)
 	from, to := dateRangeFromQuery(r)
 	if from != nil || to != nil {
