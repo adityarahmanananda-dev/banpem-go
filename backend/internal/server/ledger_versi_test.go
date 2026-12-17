@@ -79,6 +79,54 @@ func TestLedgerRowsForVersiRencana(t *testing.T) {
 	}
 }
 
+func TestLedgerRowsSortByTanggalRencana(t *testing.T) {
+	rows := []store.Ledger{
+		{ID: 1, BantuanID: 2, Nomor: 1, Tanggal: d(2026, time.April, 20), Uraian: "Saldo Awal", JenisTransaksi: "saldo_awal"},
+		{ID: 2, BantuanID: 2, Nomor: 2, Tanggal: d(2026, time.December, 7), Uraian: "Pembayaran B", Debit: 5000, JenisTransaksi: "pembayaran"},
+		{ID: 3, BantuanID: 2, Nomor: 3, Tanggal: d(2026, time.July, 24), Uraian: "Pembayaran A", Debit: 1000, JenisTransaksi: "pembayaran"},
+		{ID: 4, BantuanID: 2, Nomor: 4, Tanggal: d(2026, time.July, 27), Uraian: "Setor Pajak", Debit: 200, JenisTransaksi: "setor_pajak"},
+		{ID: 5, BantuanID: 2, Nomor: 5, Tanggal: d(2026, time.July, 24), Uraian: "Pembayaran A2", Debit: 300, JenisTransaksi: "pembayaran"},
+	}
+	vi := versiInfo{Versi: "rencana", Base: 10000}
+	got := ledgerRowsForVersi(rows, vi)
+	wantUraian := []string{"Saldo Awal", "Pembayaran A", "Pembayaran A2", "Setor Pajak", "Pembayaran B"}
+	if len(got) != len(wantUraian) {
+		t.Fatalf("jumlah baris = %d, want %d", len(got), len(wantUraian))
+	}
+	for i, w := range wantUraian {
+		if got[i].Uraian != w || got[i].Nomor != i+1 {
+			t.Fatalf("baris %d = %q nomor %d, want %q nomor %d", i, got[i].Uraian, got[i].Nomor, w, i+1)
+		}
+	}
+}
+
+func TestLedgerRowsSortByTanggalReal(t *testing.T) {
+	rows := []store.Ledger{
+		{ID: 1, BantuanID: 2, Nomor: 1, Tanggal: d(2026, time.April, 20), Uraian: "Saldo Awal", JenisTransaksi: "saldo_awal"},
+		{ID: 2, BantuanID: 2, Nomor: 2, Tanggal: d(2026, time.December, 7), Uraian: "Pembayaran B", Debit: 5000, JenisTransaksi: "pembayaran"},
+		{ID: 3, BantuanID: 2, Nomor: 3, Tanggal: d(2026, time.July, 24), Uraian: "Pembayaran A", Debit: 1000, JenisTransaksi: "pembayaran"},
+		{ID: 4, BantuanID: 2, Nomor: 4, Tanggal: d(2026, time.July, 27), Uraian: "Setor Pajak", Debit: 200, JenisTransaksi: "setor_pajak"},
+	}
+	vi := versiInfo{
+		Versi: "real",
+		Base:  0,
+		Pencairan: []store.Pencairan{
+			{ID: 1, BantuanID: 2, Tahap: 1, Tanggal: d(2026, time.April, 20), Nominal: 7000, Keterangan: "Cair 1"},
+			{ID: 2, BantuanID: 2, Tahap: 2, Tanggal: d(2026, time.November, 30), Nominal: 3000, Keterangan: "Cair 2"},
+		},
+	}
+	got := ledgerRowsForVersi(rows, vi)
+	wantUraian := []string{"Cair 1", "Pembayaran A", "Setor Pajak", "Cair 2", "Pembayaran B"}
+	if len(got) != len(wantUraian) {
+		t.Fatalf("jumlah baris = %d, want %d", len(got), len(wantUraian))
+	}
+	for i, w := range wantUraian {
+		if got[i].Uraian != w || got[i].Nomor != i+1 {
+			t.Fatalf("baris %d = %q nomor %d, want %q nomor %d", i, got[i].Uraian, got[i].Nomor, w, i+1)
+		}
+	}
+}
+
 func TestLedgerRowsForVersiRealTanpaPencairan(t *testing.T) {
 	rows := []store.Ledger{
 		{ID: 1, BantuanID: 2, Nomor: 1, Tanggal: d(2026, time.April, 20), Uraian: "Saldo Awal", Saldo: 5000, JenisTransaksi: "saldo_awal"},
