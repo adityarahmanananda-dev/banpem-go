@@ -1,0 +1,47 @@
+{{define "content"}}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4 class="mb-0"><i class="bi bi-cash-coin"></i> Setor Sisa Dana</h4>
+  {{if .CanWrite}}<a href="/bantuan/{{.Bantuan.ID}}/setor-sisa-dana/tambah" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Tambah</a>{{end}}
+</div>
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle">
+      <thead class="table-light">
+        <tr>
+          <th>No</th><th>Tanggal</th><th>NTB</th><th>NTPN</th><th>Uraian</th>
+          <th class="text-end">Nominal</th><th class="text-end">Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range $i, $s := .Items}}
+        <tr>
+          <td>{{inc $i}}</td>
+          <td>{{if $s.Tanggal}}{{dateID $s.Tanggal}}{{end}}</td>
+          <td class="text-break">{{$s.NTBN}}</td>
+          <td class="text-break">{{$s.NTPN}}</td>
+          <td>{{$s.Uraian}}</td>
+          <td class="text-end">{{fmtMoney $s.Nominal}}</td>
+          <td class="text-end">
+            {{if $.CanWrite}}
+            <a class="btn btn-outline-secondary btn-sm" href="/bantuan/{{$.Bantuan.ID}}/setor-sisa-dana/edit/{{$s.ID}}" title="Edit" aria-label="Edit"><i class="bi bi-pencil"></i></a>
+            <form method="post" action="/bantuan/{{$.Bantuan.ID}}/setor-sisa-dana/hapus/{{$s.ID}}" class="d-inline" onsubmit="return confirm('Hapus setoran sisa dana ini?');">
+              <button class="btn btn-outline-danger btn-sm" title="Hapus" aria-label="Hapus"><i class="bi bi-trash"></i></button>
+            </form>
+            {{end}}
+          </td>
+        </tr>
+        {{else}}
+        <tr><td colspan="7" class="text-center text-muted">Belum ada setoran sisa dana.</td></tr>
+        {{end}}
+      </tbody>
+      <tfoot class="table-light fw-bold">
+        <tr>
+          <td colspan="5" class="text-end">TOTAL</td>
+          <td class="text-end">{{fmtMoney .Total}}</td>
+          <td></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</div>
+{{end}}

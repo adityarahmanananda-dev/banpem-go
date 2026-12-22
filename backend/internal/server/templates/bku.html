@@ -5,6 +5,7 @@
     {{if .CanWrite}}
     <a href="/bantuan/{{.Bantuan.ID}}/bku/tambah" class="btn btn-outline-primary btn-sm"><i class="bi bi-pencil"></i> Input Manual</a>
     <a href="/bantuan/{{.Bantuan.ID}}/bku/setor-pajak" class="btn btn-outline-warning btn-sm"><i class="bi bi-bank"></i> Setor Pajak</a>
+    <a href="/bantuan/{{.Bantuan.ID}}/setor-sisa-dana/tambah" class="btn btn-outline-danger btn-sm"><i class="bi bi-cash-coin"></i> Setor Sisa Dana</a>
     <a href="/bantuan/{{.Bantuan.ID}}/tagihan/tambah" class="btn btn-outline-primary btn-sm"><i class="bi bi-receipt"></i> Input Tagihan</a>
     <button type="button" class="btn btn-outline-secondary btn-sm atur-urutan" data-target="#ledgerTbody"><i class="bi bi-arrow-up-down"></i> Atur Urutan</button>
     {{end}}
@@ -61,7 +62,7 @@
       </thead>
       <tbody id="ledgerTbody" data-bantuan="{{.Bantuan.ID}}" data-table="bku" data-url="/bantuan/{{.Bantuan.ID}}/bku/reorder">
         {{range .Rows}}
-        <tr class="{{if eq .JenisTransaksi "pembayaran"}}table-primary{{else if eq .JenisTransaksi "setor_pajak"}}table-warning{{else if eq .JenisTransaksi "saldo_awal"}}table-info{{else if eq .JenisTransaksi "pencairan"}}table-success{{end}}{{if or (eq .JenisTransaksi "saldo_awal") (eq .JenisTransaksi "pencairan")}} no-drag{{end}}" data-id="{{.ID}}">
+        <tr class="{{if eq .JenisTransaksi "pembayaran"}}table-primary{{else if eq .JenisTransaksi "setor_pajak"}}table-warning{{else if eq .JenisTransaksi "setor_sisa_dana"}}table-danger{{else if eq .JenisTransaksi "saldo_awal"}}table-info{{else if eq .JenisTransaksi "pencairan"}}table-success{{end}}{{if or (eq .JenisTransaksi "saldo_awal") (eq .JenisTransaksi "pencairan")}} no-drag{{end}}" data-id="{{.ID}}">
           <td class="text-center">{{.Nomor}}</td>
           <td>{{if .Tanggal}}{{dateID .Tanggal}}{{end}}</td>
           <td class="text-break">{{.NomorBukti}}</td>

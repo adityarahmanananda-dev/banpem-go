@@ -34,6 +34,7 @@ var dumpTables = []struct {
 	{"trx_ledger", []dumpCol{{"id", "bigint"}, {"bantuan_id", "bigint"}, {"nomor", "int"}, {"tanggal", "date"}, {"nomor_bukti", "text"}, {"uraian", "text"}, {"debit", "bigint"}, {"kredit", "bigint"}, {"saldo", "bigint"}, {"invoice_id", "bigint"}, {"jenis_transaksi", "text"}, {"nomor_bupot", "text"}, {"created_at", "timestamptz"}}},
 	{"trx_bank_ledger", []dumpCol{{"id", "bigint"}, {"bantuan_id", "bigint"}, {"nomor", "int"}, {"tanggal", "date"}, {"nomor_bukti", "text"}, {"uraian", "text"}, {"debit", "bigint"}, {"kredit", "bigint"}, {"saldo", "bigint"}, {"invoice_id", "bigint"}, {"jenis_transaksi", "text"}, {"created_at", "timestamptz"}}},
 	{"rekap_pajak", []dumpCol{{"id", "bigint"}, {"bantuan_id", "bigint"}, {"tanggal_posting", "date"}, {"ntbn", "text"}, {"ntpn", "text"}, {"invoice_id", "bigint"}, {"jasa_giro", "bigint"}, {"setor_ledger_id", "bigint"}, {"jenis_pajak", "text"}, {"created_at", "timestamptz"}}},
+	{"setor_sisa_dana", []dumpCol{{"id", "bigint"}, {"bantuan_id", "bigint"}, {"tanggal", "date"}, {"ntbn", "text"}, {"ntpn", "text"}, {"uraian", "text"}, {"nominal", "bigint"}, {"bku_ledger_id", "bigint"}, {"bank_ledger_id", "bigint"}, {"created_at", "timestamptz"}}},
 }
 
 func sqlValue(v any, typ string) string {

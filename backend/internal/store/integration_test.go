@@ -157,3 +157,92 @@ func TestIntegrationRealisasiPivot(t *testing.T) {
 		t.Errorf("total pivot: pagu=%d realisasi=%d", total.Pagu, total.Realisasi)
 	}
 }
+
+func TestIntegrationSetorSisaDana(t *testing.T) {
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL tidak diset")
+	}
+	ctx := context.Background()
+	st, err := New(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if err := st.Migrate(ctx, migrations.FS); err != nil {
+		t.Fatal(err)
+	}
+
+	nominal := int64(100_000_000)
+	bid, err := st.CreateBantuan(ctx, Bantuan{Nama: "Integration Sisa Dana", NamaSekolah: "Sekolah Uji", Nominal: &nominal})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Pool.Exec(context.Background(), `DELETE FROM bantuan WHERE id=$1`, bid)
+
+	tgl := time.Date(2026, 12, 18, 0, 0, 0, 0, time.UTC)
+	sid, err := st.CreateSetorSisaDana(ctx, SetorSisaDanaInput{
+		BantuanID: bid, Tanggal: tgl, NTBN: "NTB-1", NTPN: "NTPN-1",
+		Uraian: "Kembalikan sisa dana", Nominal: 1_500_000,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, err := st.ListSetorSisaDana(ctx, bid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 1 || list[0].NTBN != "NTB-1" || list[0].NTPN != "NTPN-1" || list[0].Nominal != 1_500_000 {
+		t.Fatalf("list setor sisa dana salah: %+v", list)
+	}
+	rec, err := st.GetSetorSisaDana(ctx, bid, sid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec.BkuLedgerID == nil || rec.BankLedgerID == nil {
+		t.Fatalf("ledger id kosong: %+v", rec)
+	}
+	findEntry := func(table string, id int64) (Ledger, bool) {
+		rows, err := ListLedger(ctx, st.Pool, bid, table)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range rows {
+			if e.ID == id {
+				return e, true
+			}
+		}
+		return Ledger{}, false
+	}
+	bku, ok := findEntry("bku", *rec.BkuLedgerID)
+	if !ok || bku.Debit != 1_500_000 || bku.Kredit != 0 || bku.JenisTransaksi != "setor_sisa_dana" || bku.NomorBukti != "NTPN\n=NTPN-1" {
+		t.Fatalf("entri BKU salah: %+v", bku)
+	}
+	bank, ok := findEntry("bank", *rec.BankLedgerID)
+	if !ok || bank.Debit != 1_500_000 || bank.Kredit != 0 || bank.JenisTransaksi != "setor_sisa_dana" {
+		t.Fatalf("entri Bank salah: %+v", bank)
+	}
+
+	tgl2 := time.Date(2026, 12, 19, 0, 0, 0, 0, time.UTC)
+	if err := st.UpdateSetorSisaDana(ctx, bid, sid, SetorSisaDanaInput{
+		BantuanID: bid, Tanggal: tgl2, NTPN: "NTPN-2", Uraian: "Koreksi setor", Nominal: 2_000_000,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	rec, _ = st.GetSetorSisaDana(ctx, bid, sid)
+	if rec.Nominal != 2_000_000 || rec.NTPN != "NTPN-2" || rec.NTBN != "" || rec.Uraian != "Koreksi setor" {
+		t.Fatalf("update setor sisa dana salah: %+v", rec)
+	}
+	bku, _ = findEntry("bku", *rec.BkuLedgerID)
+	if bku.Debit != 2_000_000 || bku.NomorBukti != "NTPN\n=NTPN-2" {
+		t.Fatalf("update entri BKU salah: %+v", bku)
+	}
+
+	if err := st.DeleteSetorSisaDana(ctx, bid, sid); err != nil {
+		t.Fatal(err)
+	}
+	list, _ = st.ListSetorSisaDana(ctx, bid)
+	if len(list) != 0 {
+		t.Fatalf("setor sisa dana belum terhapus: %+v", list)
+	}
+}

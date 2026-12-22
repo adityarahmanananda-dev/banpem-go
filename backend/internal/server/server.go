@@ -158,6 +158,13 @@ func (s *Server) Router() http.Handler {
 	mux.HandleFunc("POST /bantuan/{id}/jasa-giro/tambah", s.handleJasaGiroTambahPost)
 	mux.HandleFunc("POST /bantuan/{id}/jasa-giro/hapus/{jid}", s.handleJasaGiroHapus)
 
+	mux.HandleFunc("GET /bantuan/{id}/setor-sisa-dana", s.handleSetorSisaDana)
+	mux.HandleFunc("GET /bantuan/{id}/setor-sisa-dana/tambah", s.handleSetorSisaDanaTambahGet)
+	mux.HandleFunc("POST /bantuan/{id}/setor-sisa-dana/tambah", s.handleSetorSisaDanaTambahPost)
+	mux.HandleFunc("GET /bantuan/{id}/setor-sisa-dana/edit/{sid}", s.handleSetorSisaDanaEditGet)
+	mux.HandleFunc("POST /bantuan/{id}/setor-sisa-dana/edit/{sid}", s.handleSetorSisaDanaEditPost)
+	mux.HandleFunc("POST /bantuan/{id}/setor-sisa-dana/hapus/{sid}", s.handleSetorSisaDanaHapus)
+
 	mux.HandleFunc("GET /bantuan/{id}/pencairan", s.handlePencairan)
 	mux.HandleFunc("GET /bantuan/{id}/pencairan/tambah", s.handlePencairanTambahGet)
 	mux.HandleFunc("POST /bantuan/{id}/pencairan/tambah", s.handlePencairanTambahPost)

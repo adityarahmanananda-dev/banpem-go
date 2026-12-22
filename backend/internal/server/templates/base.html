@@ -69,6 +69,7 @@
         <li class="nav-item mt-2"><div class="text-uppercase text-muted fw-bold small">Transaksi</div></li>
         <li class="nav-item"><a class="nav-link {{if eq .Active "tagihan"}}active{{end}}" href="/bantuan/{{.Bantuan.ID}}/tagihan"><i class="bi bi-receipt"></i> Input Tagihan</a></li>
         <li class="nav-item"><a class="nav-link" href="/bantuan/{{.Bantuan.ID}}/bku/setor-pajak"><i class="bi bi-bank2"></i> Setor Pajak</a></li>
+        <li class="nav-item"><a class="nav-link {{if eq .Active "setor-sisa-dana"}}active{{end}}" href="/bantuan/{{.Bantuan.ID}}/setor-sisa-dana"><i class="bi bi-cash-coin"></i> Setor Sisa Dana</a></li>
         <li class="nav-item"><a class="nav-link" href="/bantuan/{{.Bantuan.ID}}/jasa-giro"><i class="bi bi-piggy-bank"></i> Jasa Giro</a></li>
 
         <li class="nav-item mt-2"><div class="text-uppercase text-muted fw-bold small">Laporan</div></li>
