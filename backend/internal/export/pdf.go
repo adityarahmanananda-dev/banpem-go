@@ -19,12 +19,12 @@ const (
 
 	titleSize = 14.0
 	subSize   = 12.0
-	headSize  = 10.5
+	headSize  = 10.0
 	bodySize  = 10.0
 	footSize  = 11.0
-	minRowH   = 7.0 // ~20pt
-	cellPadX  = 1.8 // ~5pt
-	cellPadY  = 0.9 // ~2.5pt
+	minRowH   = 6.5 // ~18pt
+	cellPadX  = 1.0 // ~2.8pt
+	cellPadY  = 0.4 // ~1.1pt
 )
 
 func lineH(size float64) float64 { return size * 0.40 }
@@ -34,6 +34,10 @@ type pdfRender struct {
 	utf    bool
 	usable float64 // lebar area cetak
 	pageH  float64 // tinggi halaman
+	left   float64
+	right  float64
+	top    float64
+	bot    float64
 }
 
 // PDF menghasilkan file .pdf A4 dari model laporan dengan gaya dokumen resmi:
@@ -56,13 +60,20 @@ func PDF(rep Report) ([]byte, error) {
 
 func newPDF(landscape bool) (*pdfRender, error) {
 	pageW, pageH, orient := 210.0, 297.0, "P"
+	left, right, top, bot := pdfLeft, pdfRight, pdfTop, pdfBot
 	if landscape {
 		pageW, pageH, orient = 297.0, 210.0, "L"
+		// Laporan landscape berkolom banyak: margin lebih tipis agar ruang
+		// tabel maksimal (tetap aman untuk area cetak printer).
+		left, right, top, bot = 10.0, 10.0, 12.0, 12.0
 	}
 	p := fpdf.New(orient, "mm", "A4", "")
-	p.SetMargins(pdfLeft, pdfTop, pdfRight)
-	p.SetAutoPageBreak(true, pdfBot)
-	r := &pdfRender{p: p, usable: pageW - pdfLeft - pdfRight, pageH: pageH}
+	p.SetMargins(left, top, right)
+	p.SetAutoPageBreak(true, bot)
+	r := &pdfRender{
+		p: p, usable: pageW - left - right, pageH: pageH,
+		left: left, right: right, top: top, bot: bot,
+	}
 	if err := r.addFonts(); err != nil {
 		return nil, err
 	}
@@ -95,7 +106,7 @@ func (r *pdfRender) render(rep Report) error {
 	p.CellFormat(0, lineH(titleSize), strings.ToUpper(rep.Title), "", 2, "C", false, 0, "")
 	// Sub judul boleh membungkus bila namanya panjang agar tidak terpotong.
 	r.font("", subSize)
-	subLines := r.wrapText(rep.Subtitle, r.usable-2*pdfLeft)
+	subLines := r.wrapText(rep.Subtitle, r.usable-2*r.left)
 	for _, ln := range subLines {
 		p.CellFormat(0, lineH(subSize), ln, "", 2, "C", false, 0, "")
 	}
@@ -108,7 +119,7 @@ func (r *pdfRender) render(rep Report) error {
 		bold := i < len(rep.RowBold) && rep.RowBold[i]
 		noBorder := i < len(rep.RowNoBorder) && rep.RowNoBorder[i]
 		rh := r.rowHeight(row, rep.Cols, widths, bold)
-		if p.GetY()+rh > r.pageH-pdfBot {
+		if p.GetY()+rh > r.pageH-r.bot {
 			p.AddPage()
 			r.drawHeader(widths, rep)
 		}
@@ -116,7 +127,7 @@ func (r *pdfRender) render(rep Report) error {
 	}
 	if rep.TotalRow != nil {
 		rh := r.rowHeight(rep.TotalRow, rep.Cols, widths, true)
-		if p.GetY()+rh > r.pageH-pdfBot {
+		if p.GetY()+rh > r.pageH-r.bot {
 			p.AddPage()
 			r.drawHeader(widths, rep)
 		}
@@ -124,6 +135,31 @@ func (r *pdfRender) render(rep Report) error {
 	}
 	r.drawSig(rep.Sig, widths)
 	return nil
+}
+
+// maxLineWidth mengembalikan lebar teks terlebar dari setiap baris (dipisah
+// newline). Untuk header, lebar minimum memakai kata terlebar karena header
+// boleh membungkus agar kolom tidak boros; nilai/angka tetap dihitung utuh.
+func (r *pdfRender) maxLineWidth(text string) float64 {
+	max := 0.0
+	for _, line := range strings.Split(text, "\n") {
+		if w := r.p.GetStringWidth(line); w > max {
+			max = w
+		}
+	}
+	return max
+}
+
+func (r *pdfRender) maxWordWidth(text string) float64 {
+	max := 0.0
+	for _, line := range strings.Split(text, "\n") {
+		for _, word := range strings.Fields(line) {
+			if w := r.p.GetStringWidth(word); w > max {
+				max = w
+			}
+		}
+	}
+	return max
 }
 
 // computeWidths menghitung lebar kolom: kolom tetap (bukan Flex) diset cukup
@@ -137,7 +173,7 @@ func (r *pdfRender) computeWidths(rep Report, usable float64) []float64 {
 	for i, col := range rep.Cols {
 		ws[i] = col.Width // deklarasi sebagai minimum
 		r.font("B", headSize)
-		cw := r.p.GetStringWidth(col.Header) + 2*cellPadX
+		cw := r.maxWordWidth(col.Header) + 2*cellPadX
 		r.font("", bodySize)
 		for ri, row := range rep.Rows {
 			if i >= len(row) || row[i] == nil {
@@ -148,7 +184,7 @@ func (r *pdfRender) computeWidths(rep Report, usable float64) []float64 {
 				style = "B"
 			}
 			r.font(style, bodySize)
-			w := r.p.GetStringWidth(r.cellText(row[i], col)) + 2*cellPadX
+			w := r.maxLineWidth(r.cellText(row[i], col)) + 2*cellPadX
 			if col.Money {
 				w += r.p.GetStringWidth("Rp.") + 2
 			}
@@ -157,9 +193,9 @@ func (r *pdfRender) computeWidths(rep Report, usable float64) []float64 {
 			}
 		}
 		r.font("", bodySize)
-		if rep.TotalRow != nil && i < len(rep.TotalRow) && rep.TotalRow[i] != nil {
+		if rep.TotalRow != nil && i >= rep.TotalMerge && i < len(rep.TotalRow) && rep.TotalRow[i] != nil {
 			r.font("B", bodySize)
-			w := r.p.GetStringWidth(r.cellText(rep.TotalRow[i], col)) + 2*cellPadX
+			w := r.maxLineWidth(r.cellText(rep.TotalRow[i], col)) + 2*cellPadX
 			if col.Money {
 				w += r.p.GetStringWidth("Rp.") + 2
 			}
@@ -219,7 +255,7 @@ func (r *pdfRender) computeWidths(rep Report, usable float64) []float64 {
 func (r *pdfRender) drawHeader(ws []float64, rep Report) {
 	p := r.p
 	y := p.GetY()
-	x := pdfLeft
+	x := r.left
 	r.font("B", headSize)
 	lh := lineH(headSize)
 	if len(rep.HeaderRows) > 0 {
@@ -258,7 +294,7 @@ func (r *pdfRender) drawHeader(ws []float64, rep Report) {
 		if gh < minRowH {
 			gh = minRowH
 		}
-		x = pdfLeft
+		x = r.left
 		for i := 0; i < len(rep.Cols); i++ {
 			if g, ok := groupAt(rep.ColGroups, i); ok {
 				w := 0.0
@@ -276,7 +312,7 @@ func (r *pdfRender) drawHeader(ws []float64, rep Report) {
 			}
 		}
 		// baris header kolom untuk kolom dalam grup
-		x = pdfLeft
+		x = r.left
 		for i := 0; i < len(rep.Cols); i++ {
 			if g, ok := groupAt(rep.ColGroups, i); ok {
 				for j := i; j < i+g.Span && j < len(rep.Cols); j++ {
@@ -330,7 +366,7 @@ func (r *pdfRender) drawHeaderGrid(ws []float64, rows [][]HeaderCell, y float64)
 	lh := lineH(headSize)
 	n := len(ws)
 	xpos := make([]float64, n+1)
-	xpos[0] = pdfLeft
+	xpos[0] = r.left
 	for i := 0; i < n; i++ {
 		xpos[i+1] = xpos[i] + ws[i]
 	}
@@ -561,6 +597,10 @@ func (r *pdfRender) rowHeight(row []any, cols []Col, ws []float64, bold bool) fl
 				continue // cell uang selalu satu baris
 			}
 		}
+		if col.Num {
+			// Nilai angka wajib satu baris (tidak pernah di-wrap).
+			continue
+		}
 		if rich, ok := cell.(Rich); ok {
 			n := r.richLineCount(rich, ws[i]-2*cellPadX)
 			if n < 1 {
@@ -588,7 +628,7 @@ func (r *pdfRender) rowHeight(row []any, cols []Col, ws []float64, bold bool) fl
 func (r *pdfRender) drawRow(row []any, cols []Col, ws []float64, rh float64, bold bool, noBorder bool) {
 	p := r.p
 	y := p.GetY()
-	x := pdfLeft
+	x := r.left
 	for i, cell := range row {
 		if noBorder {
 			// hanya garis vertikal kiri & kanan agar tabel tetap menyambung
@@ -632,6 +672,13 @@ func (r *pdfRender) drawCell(cell any, col Col, i int, x, y, w, rh float64, bold
 	}
 	r.font(style, bodySize)
 	lh := lineH(bodySize)
+	if col.Num {
+		// Angka selalu digambar satu baris, rata tengah vertikal.
+		p := r.p
+		p.SetXY(x+cellPadX, y+(rh-lh)/2)
+		p.CellFormat(usable, lh, text, "", 0, align, false, 0, "")
+		return
+	}
 	ly := y + cellPadY
 	for _, ln := range r.wrapText(text, usable) {
 		p := r.p
@@ -801,7 +848,7 @@ func (r *pdfRender) drawRich(rich Rich, bold bool, x, y, w, rh float64) {
 func (r *pdfRender) drawTotal(row []any, cols []Col, ws []float64, rh float64, merge int) {
 	p := r.p
 	y := p.GetY()
-	x := pdfLeft
+	x := r.left
 	r.font("B", bodySize)
 	i := 0
 	if merge > 0 && len(row) >= merge {
@@ -858,30 +905,30 @@ func (r *pdfRender) drawSig(sig SigData, ws []float64) {
 		total += w
 	}
 	half := total / 2
-	rightX := pdfLeft + half
+	rightX := r.left + half
 	// Seluruh blok tanda tangan (gap + tanggal + kepala + spasi + nama + NIP)
 	// harus muat di satu halaman; jika tidak, pindah ke halaman berikutnya.
 	topGap := lineH(footSize)
 	sigH := topGap + 6 + 6 + 18 + 6 + 6
-	if p.GetY()+sigH > r.pageH-pdfBot {
+	if p.GetY()+sigH > r.pageH-r.bot {
 		p.AddPage()
 	}
 	r.font("", footSize)
 	p.Ln(topGap)
 	p.SetX(rightX)
 	p.CellFormat(half, 6, sig.DateText, "", 2, "R", false, 0, "")
-	p.SetX(pdfLeft)
+	p.SetX(r.left)
 	p.CellFormat(half, 6, sig.HeadLeft, "", 0, "L", false, 0, "")
 	p.SetX(rightX)
 	p.CellFormat(half, 6, sig.HeadRight, "", 2, "R", false, 0, "")
 	p.Ln(18)
 	r.font("B", footSize)
-	p.SetX(pdfLeft)
+	p.SetX(r.left)
 	p.CellFormat(half, 6, sig.NameLeft, "", 0, "L", false, 0, "")
 	p.SetX(rightX)
 	p.CellFormat(half, 6, sig.NameRight, "", 2, "R", false, 0, "")
 	r.font("", footSize)
-	p.SetX(pdfLeft)
+	p.SetX(r.left)
 	p.CellFormat(half, 6, sig.NipLeft, "", 0, "L", false, 0, "")
 	p.SetX(rightX)
 	p.CellFormat(half, 6, sig.NipRight, "", 2, "R", false, 0, "")

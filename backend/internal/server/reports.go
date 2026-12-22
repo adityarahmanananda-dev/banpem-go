@@ -302,17 +302,17 @@ func (s *Server) buildRekapPajak(ctx context.Context, b *store.Bantuan, tglCetak
 	}
 	cols := []export.Col{
 		{Header: "No", Width: 8, ExWidth: 6, Center: true},
-		{Header: "Tanggal", Width: 20, ExWidth: 14, Center: true},
-		{Header: "Nomor Bukti", Width: 36, ExWidth: 24, Wrap: true, Flex: true, Top: true},
-		{Header: "Uraian", Width: 70, ExWidth: 45, Wrap: true, Flex: true},
-		{Header: "Nominal (Rp)", Width: 25, ExWidth: 18, Num: true},
-		{Header: "DPP", Width: 22, ExWidth: 16, Num: true},
-		{Header: "PPN", Width: 22, ExWidth: 16, Num: true},
-		{Header: "PPh 21", Width: 22, ExWidth: 16, Num: true},
-		{Header: "PPh 22", Width: 22, ExWidth: 16, Num: true},
-		{Header: "PPh 23", Width: 22, ExWidth: 16, Num: true},
-		{Header: "PPh 4 Ayat 2", Width: 24, ExWidth: 18, Num: true},
-		{Header: "Penyetoran", Width: 26, ExWidth: 18, Num: true},
+		{Header: "Tanggal", Width: 19, ExWidth: 13, Center: true},
+		{Header: "Nomor Bukti", Width: 42, ExWidth: 34, Wrap: true, Flex: true, Top: true},
+		{Header: "Uraian", Width: 58, ExWidth: 45, Wrap: true, Flex: true},
+		{Header: "Nominal (Rp)", Width: 16, ExWidth: 16, Num: true},
+		{Header: "DPP", Width: 14, ExWidth: 14, Num: true},
+		{Header: "PPN", Width: 13, ExWidth: 12, Num: true},
+		{Header: "PPh 21", Width: 14, ExWidth: 13, Num: true},
+		{Header: "PPh 22", Width: 14, ExWidth: 13, Num: true},
+		{Header: "PPh 23", Width: 14, ExWidth: 13, Num: true},
+		{Header: "PPh 4 Ayat 2", Width: 14, ExWidth: 14, Num: true},
+		{Header: "Penyetoran", Width: 16, ExWidth: 16, Num: true},
 	}
 	rep := export.Report{
 		Title:      "REKAP PAJAK",

@@ -127,7 +127,7 @@ func wordDocumentXML(rep Report, landscape bool) string {
 		orient = ` w:orient="landscape"`
 	}
 
-	widths := wordColWidths(rep.Cols, usableMM)
+	widths := wordColWidths(rep, usableMM)
 	twips := make([]int, len(widths))
 	total := 0
 	for i, w := range widths {
@@ -149,6 +149,7 @@ func wordDocumentXML(rep Report, landscape bool) string {
 	b.WriteString("<w:tbl><w:tblPr>")
 	b.WriteString(fmt.Sprintf(`<w:tblW w:w="%d" w:type="dxa"/>`, total))
 	b.WriteString(`<w:tblLayout w:type="fixed"/>`)
+	b.WriteString(`<w:tblCellMar><w:top w:w="20" w:type="dxa"/><w:left w:w="60" w:type="dxa"/><w:bottom w:w="20" w:type="dxa"/><w:right w:w="60" w:type="dxa"/></w:tblCellMar>`)
 	b.WriteString(`<w:tblBorders>`)
 	for _, e := range []string{"top", "left", "bottom", "right", "insideH", "insideV"} {
 		b.WriteString(fmt.Sprintf(`<w:%s w:val="single" w:sz="4" w:space="0" w:color="000000"/>`, e))
@@ -320,33 +321,97 @@ func wordDocumentXML(rep Report, landscape bool) string {
 	return b.String()
 }
 
-func wordColWidths(cols []Col, usableMM float64) []float64 {
+// wordTableFontSize adalah ukuran font isi tabel Word (pt). Minimal 10 agar
+// tabel tetap terbaca namun cukup padat untuk laporan berkolom banyak.
+const wordTableFontSize = 10.0
+
+// wordCellPadX kira-kira margin kiri/kanan sel tabel (mm), selaras dengan
+// tblCellMar 60 twips pada tabel utama.
+const wordCellPadX = 1.1
+
+func wordColWidths(rep Report, usableMM float64) []float64 {
+	cols := rep.Cols
 	ws := make([]float64, len(cols))
+	meas, err := newPDF(false)
+	canMeasure := err == nil
 	fixed := 0.0
-	flx := 0.0
+	flexDeclared := 0.0
 	for i, c := range cols {
-		ws[i] = c.Width
 		if c.Flex {
-			flx += c.Width
-		} else {
-			fixed += c.Width
+			flexDeclared += c.Width
+			ws[i] = c.Width
+			continue
 		}
-	}
-	total := fixed + flx
-	if total > usableMM {
-		over := total - usableMM
-		if flx > 0 && over <= flx {
-			f := (flx - over) / flx
-			for i, c := range cols {
-				if c.Flex {
-					ws[i] *= f
+		minW := c.Width
+		if canMeasure {
+			// Header boleh membungkus: cukup jamin kata terlebar tidak terpotong.
+			meas.font("B", wordTableFontSize)
+			if w := meas.maxWordWidth(c.Header) + 2*wordCellPadX; w > minW {
+				minW = w
+			}
+			for ri, row := range rep.Rows {
+				if i >= len(row) || row[i] == nil {
+					continue
+				}
+				style := ""
+				if ri < len(rep.RowBold) && rep.RowBold[ri] {
+					style = "B"
+				}
+				meas.font(style, wordTableFontSize)
+				w := meas.maxLineWidth(CellText(row[i])) + 2*wordCellPadX
+				if c.Money {
+					w += meas.p.GetStringWidth("Rp.") + 2
+				}
+				if w > minW {
+					minW = w
 				}
 			}
-		} else {
-			f := usableMM / total
-			for i := range ws {
+			if rep.TotalRow != nil && i >= rep.TotalMerge && i < len(rep.TotalRow) && rep.TotalRow[i] != nil {
+				meas.font("B", wordTableFontSize)
+				w := meas.maxLineWidth(CellText(rep.TotalRow[i])) + 2*wordCellPadX
+				if c.Money {
+					w += meas.p.GetStringWidth("Rp.") + 2
+				}
+				if w > minW {
+					minW = w
+				}
+			}
+			// sedikit cadangan pembulatan twips / substitusi font.
+			minW += 0.4
+		}
+		ws[i] = minW
+		fixed += minW
+	}
+	remain := usableMM - fixed
+	if remain <= 0 {
+		total := fixed
+		for _, c := range cols {
+			if c.Flex {
+				total += c.Width
+			}
+		}
+		f := usableMM / total
+		for i, c := range cols {
+			if c.Flex {
+				ws[i] = c.Width * f
+			} else {
 				ws[i] *= f
 			}
+		}
+		return ws
+	}
+	if flexDeclared > 0 {
+		for i, c := range cols {
+			if c.Flex {
+				ws[i] = remain * (c.Width / flexDeclared)
+			}
+		}
+		return ws
+	}
+	if fixed > usableMM {
+		f := usableMM / fixed
+		for i := range ws {
+			ws[i] *= f
 		}
 	}
 	return ws
@@ -469,7 +534,7 @@ type cellOpts struct {
 	keepNext bool
 	noBorder bool
 	vMerge   string // "" | "restart" | "continue"
-	sz       int    // ukuran font dalam half-points; 0 = 18 (9pt)
+	sz       int    // ukuran font dalam half-points; 0 = 20 (10pt)
 }
 
 func wcell(text string, o cellOpts) string {
@@ -511,7 +576,7 @@ func wcell(text string, o cellOpts) string {
 		}
 		sz := o.sz
 		if sz == 0 {
-			sz = 18
+			sz = 20
 		}
 		b.WriteString(fmt.Sprintf(`<w:sz w:val="%d"/><w:szCs w:val="%d"/>`, sz, sz))
 		b.WriteString("</w:rPr>")
@@ -562,7 +627,7 @@ func wcellRich(rich Rich, o cellOpts) string {
 			if o.bold || seg.Bold {
 				b.WriteString("<w:b/>")
 			}
-			b.WriteString("<w:sz w:val=\"18\"/><w:szCs w:val=\"18\"/>")
+			b.WriteString("<w:sz w:val=\"20\"/><w:szCs w:val=\"20\"/>")
 			b.WriteString("</w:rPr>")
 			b.WriteString(`<w:t xml:space="preserve">` + escXML(part) + `</w:t></w:r>`)
 		}
@@ -603,7 +668,7 @@ func wmoney(amount string, o cellOpts) string {
 		if o.bold {
 			b.WriteString("<w:b/>")
 		}
-		b.WriteString("<w:sz w:val=\"18\"/><w:szCs w:val=\"18\"/>")
+		b.WriteString("<w:sz w:val=\"20\"/><w:szCs w:val=\"20\"/>")
 		b.WriteString("</w:rPr>")
 		b.WriteString(`<w:t xml:space="preserve">` + escXML(t) + `</w:t></w:r>`)
 	}

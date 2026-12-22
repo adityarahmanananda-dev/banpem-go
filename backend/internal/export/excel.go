@@ -76,6 +76,54 @@ func ExcelBytes(r Report) ([]byte, error) {
 
 	n := len(r.Cols)
 
+	// Lebar kolom: nilai deklarasi ExWidth menjadi dasar, lalu kolom angka
+	// dipastikan cukup lebar agar nominal tampil satu baris (tanpa ### / wrap).
+	tableFont := 10.0
+	colWidths := make([]float64, n)
+	for i, c := range r.Cols {
+		w := c.ExWidth
+		if w <= 0 {
+			w = c.Width
+		}
+		colWidths[i] = w
+	}
+	for i, c := range r.Cols {
+		if !c.Num {
+			continue
+		}
+		maxLen := 0
+		consider := func(cell any) {
+			if cell == nil {
+				return
+			}
+			var s string
+			if v, ok := cell.(int64); ok {
+				s = FmtAmount(v)
+			} else if v, ok := cell.(int); ok {
+				s = FmtAmount(int64(v))
+			} else {
+				s = CellText(cell)
+			}
+			if c.Money {
+				s = "Rp. " + s
+			}
+			if len(s) > maxLen {
+				maxLen = len(s)
+			}
+		}
+		for _, row := range r.Rows {
+			if i < len(row) {
+				consider(row[i])
+			}
+		}
+		if r.TotalRow != nil && i >= r.TotalMerge && i < len(r.TotalRow) {
+			consider(r.TotalRow[i])
+		}
+		if need := float64(maxLen) + 2; need > colWidths[i] {
+			colWidths[i] = need
+		}
+	}
+
 	titleStyle, err := mustStyle(f, &excelize.Style{
 		Font:      &excelize.Font{Bold: true, Size: 14},
 		Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center", WrapText: true},
@@ -84,7 +132,7 @@ func ExcelBytes(r Report) ([]byte, error) {
 		return nil, err
 	}
 	headerStyle, err := mustStyle(f, &excelize.Style{
-		Font:      &excelize.Font{Bold: true, Color: "FFFFFF"},
+		Font:      &excelize.Font{Bold: true, Color: "FFFFFF", Size: tableFont},
 		Fill:      excelize.Fill{Type: "pattern", Color: []string{headerFill}, Pattern: 1},
 		Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center", WrapText: true},
 		Border:    []excelize.Border{{Type: "thin", Color: "000000", Style: 1}},
@@ -93,6 +141,7 @@ func ExcelBytes(r Report) ([]byte, error) {
 		return nil, err
 	}
 	numStyle, err := mustStyle(f, &excelize.Style{
+		Font:      &excelize.Font{Size: tableFont},
 		NumFmt:    3, // #,##0 (tanpa desimal)
 		Alignment: &excelize.Alignment{Horizontal: "right", Vertical: "center"},
 		Border:    []excelize.Border{{Type: "thin", Color: "000000", Style: 1}},
@@ -101,6 +150,7 @@ func ExcelBytes(r Report) ([]byte, error) {
 		return nil, err
 	}
 	textStyle, err := mustStyle(f, &excelize.Style{
+		Font:      &excelize.Font{Size: tableFont},
 		Alignment: &excelize.Alignment{Horizontal: "left", Vertical: "center"},
 		Border:    []excelize.Border{{Type: "thin", Color: "000000", Style: 1}},
 	})
@@ -108,6 +158,7 @@ func ExcelBytes(r Report) ([]byte, error) {
 		return nil, err
 	}
 	centerStyle, err := mustStyle(f, &excelize.Style{
+		Font:      &excelize.Font{Size: tableFont},
 		Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center"},
 		Border:    []excelize.Border{{Type: "thin", Color: "000000", Style: 1}},
 	})
@@ -115,6 +166,7 @@ func ExcelBytes(r Report) ([]byte, error) {
 		return nil, err
 	}
 	wrapStyle, err := mustStyle(f, &excelize.Style{
+		Font:      &excelize.Font{Size: tableFont},
 		Alignment: &excelize.Alignment{Horizontal: "left", Vertical: "top", WrapText: true},
 		Border:    []excelize.Border{{Type: "thin", Color: "000000", Style: 1}},
 	})
@@ -122,7 +174,7 @@ func ExcelBytes(r Report) ([]byte, error) {
 		return nil, err
 	}
 	totalStyle, err := mustStyle(f, &excelize.Style{
-		Font:      &excelize.Font{Bold: true},
+		Font:      &excelize.Font{Bold: true, Size: tableFont},
 		Fill:      excelize.Fill{Type: "pattern", Color: []string{totalFill}, Pattern: 1},
 		Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center"},
 		Border:    []excelize.Border{{Type: "thin", Color: "000000", Style: 1}},
@@ -131,7 +183,7 @@ func ExcelBytes(r Report) ([]byte, error) {
 		return nil, err
 	}
 	totalNumStyle, err := mustStyle(f, &excelize.Style{
-		Font:      &excelize.Font{Bold: true},
+		Font:      &excelize.Font{Bold: true, Size: tableFont},
 		NumFmt:    3, // #,##0 (tanpa desimal)
 		Fill:      excelize.Fill{Type: "pattern", Color: []string{totalFill}, Pattern: 1},
 		Alignment: &excelize.Alignment{Horizontal: "right", Vertical: "center"},
@@ -141,7 +193,7 @@ func ExcelBytes(r Report) ([]byte, error) {
 		return nil, err
 	}
 	subtotalStyle, err := mustStyle(f, &excelize.Style{
-		Font:      &excelize.Font{Bold: true},
+		Font:      &excelize.Font{Bold: true, Size: tableFont},
 		Fill:      excelize.Fill{Type: "pattern", Color: []string{totalFill}, Pattern: 1},
 		Alignment: &excelize.Alignment{Horizontal: "left", Vertical: "center"},
 		Border:    []excelize.Border{{Type: "thin", Color: "000000", Style: 1}},
@@ -150,7 +202,7 @@ func ExcelBytes(r Report) ([]byte, error) {
 		return nil, err
 	}
 	subtotalNumStyle, err := mustStyle(f, &excelize.Style{
-		Font:      &excelize.Font{Bold: true},
+		Font:      &excelize.Font{Bold: true, Size: tableFont},
 		NumFmt:    3, // #,##0 (tanpa desimal)
 		Fill:      excelize.Fill{Type: "pattern", Color: []string{totalFill}, Pattern: 1},
 		Alignment: &excelize.Alignment{Horizontal: "right", Vertical: "center"},
@@ -161,6 +213,7 @@ func ExcelBytes(r Report) ([]byte, error) {
 	}
 	moneyFmt := moneyNumFmt
 	moneyStyle, err := mustStyle(f, &excelize.Style{
+		Font:         &excelize.Font{Size: tableFont},
 		CustomNumFmt: &moneyFmt,
 		Alignment:    &excelize.Alignment{Horizontal: "right", Vertical: "center"},
 		Border:       []excelize.Border{{Type: "thin", Color: "000000", Style: 1}},
@@ -169,7 +222,7 @@ func ExcelBytes(r Report) ([]byte, error) {
 		return nil, err
 	}
 	moneyBoldStyle, err := mustStyle(f, &excelize.Style{
-		Font:         &excelize.Font{Bold: true},
+		Font:         &excelize.Font{Bold: true, Size: tableFont},
 		CustomNumFmt: &moneyFmt,
 		Fill:         excelize.Fill{Type: "pattern", Color: []string{totalFill}, Pattern: 1},
 		Alignment:    &excelize.Alignment{Horizontal: "right", Vertical: "center"},
@@ -179,12 +232,13 @@ func ExcelBytes(r Report) ([]byte, error) {
 		return nil, err
 	}
 	rightStyle, err := mustStyle(f, &excelize.Style{
+		Font:      &excelize.Font{Size: tableFont},
 		Alignment: &excelize.Alignment{Horizontal: "right", Vertical: "center"},
 	})
 	if err != nil {
 		return nil, err
 	}
-	boldStyle, err := mustStyle(f, &excelize.Style{Font: &excelize.Font{Bold: true}})
+	boldStyle, err := mustStyle(f, &excelize.Style{Font: &excelize.Font{Bold: true, Size: tableFont}})
 	if err != nil {
 		return nil, err
 	}
@@ -195,6 +249,7 @@ func ExcelBytes(r Report) ([]byte, error) {
 		{Type: "right", Color: "000000", Style: 1},
 	}
 	textNoBorderStyle, err := mustStyle(f, &excelize.Style{
+		Font:      &excelize.Font{Size: tableFont},
 		Alignment: &excelize.Alignment{Horizontal: "left", Vertical: "center"},
 		Border:    vBorder,
 	})
@@ -202,6 +257,7 @@ func ExcelBytes(r Report) ([]byte, error) {
 		return nil, err
 	}
 	numNoBorderStyle, err := mustStyle(f, &excelize.Style{
+		Font:      &excelize.Font{Size: tableFont},
 		NumFmt:    3, // #,##0 (tanpa desimal)
 		Alignment: &excelize.Alignment{Horizontal: "right", Vertical: "center"},
 		Border:    vBorder,
@@ -210,6 +266,7 @@ func ExcelBytes(r Report) ([]byte, error) {
 		return nil, err
 	}
 	moneyNoBorderStyle, err := mustStyle(f, &excelize.Style{
+		Font:         &excelize.Font{Size: tableFont},
 		CustomNumFmt: &moneyFmt,
 		Alignment:    &excelize.Alignment{Horizontal: "right", Vertical: "center"},
 		Border:       vBorder,
@@ -221,11 +278,7 @@ func ExcelBytes(r Report) ([]byte, error) {
 	// Judul (baris 1) dan nama bantuan (baris 2). Tinggi baris dihitung agar
 	// teks judul yang panjang ikut membungkus dan tidak terpotong.
 	totalEx := 0.0
-	for _, c := range r.Cols {
-		w := c.ExWidth
-		if w <= 0 {
-			w = c.Width
-		}
+	for _, w := range colWidths {
 		totalEx += w
 	}
 	if err := f.MergeCell(sheet, cellAt(1, 1), cellAt(n, 1)); err != nil {
@@ -307,11 +360,7 @@ func ExcelBytes(r Report) ([]byte, error) {
 				}
 				w := 0.0
 				for j := col - 1; j < col-1+cs && j < n; j++ {
-					cw := r.Cols[j].ExWidth
-					if cw <= 0 {
-						cw = r.Cols[j].Width
-					}
-					w += cw
+					w += colWidths[j]
 				}
 				if th := titleRowHeight(cell.Text, w); th > h {
 					h = th
@@ -393,12 +442,8 @@ func ExcelBytes(r Report) ([]byte, error) {
 	}
 
 	// Lebar kolom.
-	for i, c := range r.Cols {
-		w := c.ExWidth
-		if w <= 0 {
-			w = c.Width
-		}
-		if err := f.SetColWidth(sheet, colName(i+1), colName(i+1), w); err != nil {
+	for i := range r.Cols {
+		if err := f.SetColWidth(sheet, colName(i+1), colName(i+1), colWidths[i]); err != nil {
 			return nil, err
 		}
 	}
@@ -446,10 +491,7 @@ func ExcelBytes(r Report) ([]byte, error) {
 			if rich, ok := cell.(Rich); ok {
 				runs := make([]excelize.RichTextRun, 0, len(rich.Segments))
 				for _, s := range rich.Segments {
-					rt := excelize.RichTextRun{Text: s.Text}
-					if s.Bold {
-						rt.Font = &excelize.Font{Bold: true}
-					}
+					rt := excelize.RichTextRun{Text: s.Text, Font: &excelize.Font{Bold: s.Bold, Size: tableFont}}
 					runs = append(runs, rt)
 				}
 				if err := f.SetCellRichText(sheet, addr, runs); err != nil {
@@ -631,9 +673,26 @@ func ExcelBytes(r Report) ([]byte, error) {
 	})
 	orientation := "landscape"
 	a4 := 9 // ST_SheetPaperType: 9 = A4
+	fitW, fitH := 1, 0
 	if err := f.SetPageLayout(sheet, &excelize.PageLayoutOptions{
 		Size:        &a4,
 		Orientation: &orientation,
+		FitToWidth:  &fitW,
+		FitToHeight: &fitH,
+	}); err != nil {
+		return nil, err
+	}
+	fitPage := true
+	if err := f.SetSheetProps(sheet, &excelize.SheetPropsOptions{FitToPage: &fitPage}); err != nil {
+		return nil, err
+	}
+	margin := 0.3
+	topMargin := 0.4
+	headerMargin := 0.2
+	if err := f.SetPageMargins(sheet, &excelize.PageLayoutMarginsOptions{
+		Left: &margin, Right: &margin, Top: &topMargin, Bottom: &topMargin,
+		Header: &headerMargin, Footer: &headerMargin,
+		Horizontally: &fitPage,
 	}); err != nil {
 		return nil, err
 	}
