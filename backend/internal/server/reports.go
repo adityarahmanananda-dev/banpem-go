@@ -192,19 +192,18 @@ func (s *Server) buildLedgerReport(ctx context.Context, b *store.Bantuan, table 
 
 // rekapRow adalah satu baris section 1 rekap pajak.
 type rekapRow struct {
-	InvID   int64
-	Tanggal time.Time
-	Uraian  string
-	Bruto   int64
-	DPP     int64
-	PPN     int64
-	PPh21   int64
-	PPh22   int64
-	PPh23   int64
-	PPh42   int64
-	Total   int64
-	NTB     string
-	NTPN    string
+	InvID      int64
+	Tanggal    time.Time
+	Uraian     string
+	Bruto      int64
+	DPP        int64
+	PPN        int64
+	PPh21      int64
+	PPh22      int64
+	PPh23      int64
+	PPh42      int64
+	Total      int64
+	NomorBukti string
 }
 
 type rekapSetorLine struct {
@@ -267,31 +266,32 @@ func (s *Server) buildRekapRows(ctx context.Context, bantuanID int64) ([]rekapRo
 				r.PPh23 = inv.NilaiPPH
 			}
 		}
-		r.NTB = formatNTBNTPN(lines[inv.ID], true)
-		r.NTPN = formatNTBNTPN(lines[inv.ID], false)
+		r.NomorBukti = formatNomorBukti(lines[inv.ID])
 		out = append(out, r)
 	}
 	return out, nil
 }
 
-func formatNTBNTPN(lines []rekapSetorLine, ntb bool) string {
-	var parts []string
-	for i, l := range lines {
-		prefix := "NTPN"
-		val := l.NTPN
-		if ntb {
-			prefix = "NTB"
-			val = l.NTBN
+// formatNomorBukti menyusun isi kolom Nomor Bukti: blok NTB per jenis pajak,
+// lalu baris kosong, lalu blok NTPN per jenis pajak.
+func formatNomorBukti(lines []rekapSetorLine) string {
+	var ntbLines, ntpnLines []string
+	for _, l := range lines {
+		if l.NTBN != "" {
+			ntbLines = append(ntbLines, "NTB "+l.Jenis, "= "+l.NTBN)
 		}
-		if val == "" {
-			continue
-		}
-		parts = append(parts, prefix+" "+l.Jenis, "= "+val)
-		if i < len(lines)-1 {
-			parts = append(parts, "")
+		if l.NTPN != "" {
+			ntpnLines = append(ntpnLines, "NTPN "+l.Jenis, "= "+l.NTPN)
 		}
 	}
-	return strings.Join(parts, "\n")
+	var blocks []string
+	if len(ntbLines) > 0 {
+		blocks = append(blocks, strings.Join(ntbLines, "\n"))
+	}
+	if len(ntpnLines) > 0 {
+		blocks = append(blocks, strings.Join(ntpnLines, "\n"))
+	}
+	return strings.Join(blocks, "\n\n")
 }
 
 // buildRekapPajak membuat laporan Rekap Pajak.
@@ -303,8 +303,7 @@ func (s *Server) buildRekapPajak(ctx context.Context, b *store.Bantuan, tglCetak
 	cols := []export.Col{
 		{Header: "No", Width: 8, ExWidth: 6, Center: true},
 		{Header: "Tanggal", Width: 20, ExWidth: 14, Center: true},
-		{Header: "NTB", Width: 20, ExWidth: 18, Wrap: true, Flex: true, Top: true},
-		{Header: "NTPN", Width: 20, ExWidth: 18, Wrap: true, Flex: true, Top: true},
+		{Header: "Nomor Bukti", Width: 36, ExWidth: 24, Wrap: true, Flex: true, Top: true},
 		{Header: "Uraian", Width: 70, ExWidth: 45, Wrap: true, Flex: true},
 		{Header: "Nominal (Rp)", Width: 25, ExWidth: 18, Num: true},
 		{Header: "DPP", Width: 22, ExWidth: 16, Num: true},
@@ -319,14 +318,14 @@ func (s *Server) buildRekapPajak(ctx context.Context, b *store.Bantuan, tglCetak
 		Title:      "REKAP PAJAK",
 		Subtitle:   b.Nama,
 		Cols:       cols,
-		TotalMerge: 5,
+		TotalMerge: 4,
 		Landscape:  true,
 		Sig:        s.sigData(b, tglCetak),
 	}
 	var tBruto, tDPP, tPPN, t21, t22, t23, t42, tTotal int64
 	for i, r := range rows {
 		rep.Rows = append(rep.Rows, []any{
-			i + 1, r.Tanggal.Format("02-01-2006"), r.NTB, r.NTPN, r.Uraian,
+			i + 1, r.Tanggal.Format("02-01-2006"), r.NomorBukti, r.Uraian,
 			r.Bruto, r.DPP, r.PPN, r.PPh21, r.PPh22, r.PPh23, r.PPh42, r.Total,
 		})
 		tBruto += r.Bruto
@@ -338,7 +337,7 @@ func (s *Server) buildRekapPajak(ctx context.Context, b *store.Bantuan, tglCetak
 		t42 += r.PPh42
 		tTotal += r.Total
 	}
-	rep.TotalRow = []any{"TOTAL", "", "", "", "", tBruto, tDPP, tPPN, t21, t22, t23, t42, tTotal}
+	rep.TotalRow = []any{"TOTAL", "", "", "", tBruto, tDPP, tPPN, t21, t22, t23, t42, tTotal}
 	return rep, nil
 }
 
@@ -896,7 +895,7 @@ func buildRekapHeaderRows(selCount int, tree []rekapHeaderNode, hasPajak bool) [
 	}
 	total := 4 + nomSpan
 	if hasPajak {
-		total += 4
+		total += 5
 	}
 	cont := func() export.HeaderCell { return export.HeaderCell{Colspan: 1, Rowspan: -1} }
 
@@ -1028,6 +1027,12 @@ func (s *Server) buildRekapPenggunaanDana(ctx context.Context, b *store.Bantuan,
 	if len(dist) == 0 {
 		cols = append(cols, export.Col{Header: "Nominal (Rp.)", Width: 26, ExWidth: 18, Num: true, Money: true, MaxWidth: 26})
 	}
+	// Kolom pajak mulai setelah No, No. Bukti, Tanggal, Keperluan, dan Nominal
+	// (atau kolom distribusi bila ada).
+	taxStart := 4 + len(dist)
+	if len(dist) == 0 {
+		taxStart = 5
+	}
 	if opts.Pajak {
 		cols = append(cols,
 			export.Col{Header: "PPN", Width: 20, ExWidth: 14, MaxWidth: 20, Num: true, Money: true},
@@ -1038,7 +1043,7 @@ func (s *Server) buildRekapPenggunaanDana(ctx context.Context, b *store.Bantuan,
 		)
 		if len(headerRows) == 0 {
 			colGroups = append(colGroups, export.ColGroup{
-				Header: "PAJAK YANG DIPUNGUT DAN DISETORKAN (Rp)", Start: 4 + len(dist), Span: 5,
+				Header: "PAJAK YANG DIPUNGUT DAN DISETORKAN (Rp)", Start: taxStart, Span: 5,
 			})
 		}
 	}
@@ -1093,10 +1098,7 @@ func (s *Server) buildRekapPenggunaanDana(ctx context.Context, b *store.Bantuan,
 		total[4] = tb
 	}
 	if opts.Pajak {
-		taxIdx := 4 + len(dist)
-		if taxIdx == 4 {
-			taxIdx = 5
-		}
+		taxIdx := taxStart
 		total[taxIdx] = tPPN
 		total[taxIdx+1] = tPPh21
 		total[taxIdx+2] = tPPh22
