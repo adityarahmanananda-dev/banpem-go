@@ -41,6 +41,12 @@ func funcMap() template.FuncMap {
 			}
 			return money.FormatReport(c)
 		},
+		"bapMoney": func(c int64) string {
+			if c == 0 {
+				return "-"
+			}
+			return "Rp " + money.FormatReport(c)
+		},
 		"bapDateLine1": func(s string) string {
 			if i := strings.LastIndex(s, " ini"); i > 0 {
 				return s[:i]

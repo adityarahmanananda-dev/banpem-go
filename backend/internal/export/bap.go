@@ -36,6 +36,15 @@ func bapMoneyText(c int64) string {
 	return FmtAmount(c)
 }
 
+// bapMoneyDisplay memformat nilai uang baris BAP: 0 -> "-" saja,
+// selain itu "Rp <jumlah>".
+func bapMoneyDisplay(c int64) string {
+	if c == 0 {
+		return "-"
+	}
+	return "Rp " + bapMoneyText(c)
+}
+
 // ---------------------------------------------------------------------------
 // PDF
 
@@ -124,15 +133,15 @@ func (r *pdfRender) renderBAP(d BAPKasData) error {
 		p.SetXY(descX, y)
 		p.CellFormat(moneyX-descX, lh, text, "", 0, "L", false, 0, "")
 		// Nilai uang "Rp [jumlah]" rata kiri di kolom uang (tab 6800 twips).
-		amt := bapMoneyText(amount)
-		val := "Rp " + amt
-		if plus {
+		// Nilai 0 ditampilkan sebagai "-" saja.
+		val := bapMoneyDisplay(amount)
+		if plus && amount != 0 {
 			val += " +"
 		}
 		p.SetXY(moneyX, y)
 		p.CellFormat(usable-moneyX, lh, val, "", 0, "L", false, 0, "")
-		// Garis bawah hanya di bawah nilai uang Saldo pada Bank.
-		if plus {
+		// Garis bawah hanya di bawah nilai uang Saldo pada Bank yang berisi.
+		if plus && amount != 0 {
 			vw := r.p.GetStringWidth(val)
 			p.Line(moneyX, y+lh-0.4, moneyX+vw, y+lh-0.4)
 		}
@@ -240,13 +249,16 @@ func bapWordDocumentXML(d BAPKasData) string {
 
 	// Butir temuan.
 	val := func(c int64) string {
-		t := bapMoneyText(c)
-		return "Rp " + t
+		return bapMoneyDisplay(c)
 	}
 	b.WriteString(bapMoneyLine("1", "Uang kertas lembaran sejumlah", val(d.UangKertas), false))
 	b.WriteString(bapMoneyLine("2", "Uang logam sejumlah", val(d.UangLogam), false))
 	b.WriteString(bapMoneyLine("3", "Pajak yang belum disetor sejumlah", val(d.PajakBelum), false))
-	b.WriteString(bapMoneyLine("4", "Saldo pada Bank sejumlah", val(d.SaldoBank)+" +", true))
+	saldoBank := val(d.SaldoBank)
+	if d.SaldoBank != 0 {
+		saldoBank += " +"
+	}
+	b.WriteString(bapMoneyLine("4", "Saldo pada Bank sejumlah", saldoBank, d.SaldoBank != 0))
 	b.WriteString(bapMoneyLine("5", "Total", val(d.Total), false))
 	b.WriteString(bapMoneyLine("6", "Saldo uang menurut buku kas umum", val(d.SaldoBuku), false))
 	b.WriteString(wp("", "", false, 0, 0, false))

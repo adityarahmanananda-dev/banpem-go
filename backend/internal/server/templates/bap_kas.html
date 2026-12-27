@@ -69,13 +69,13 @@
       <div class="bap-ident-row"><span class="bap-ident-label">Nama</span><span>: {{.Data.BendaharaName}}</span></div>
       <div class="bap-ident-row"><span class="bap-ident-label">Jabatan</span><span>: {{.Data.BendaharaTitle}}</span></div>
       <p class="bap-par">Berdasarkan hasil pemeriksaan bukti-bukti yang berada dalam pengawasan itu,<br>kami menemukan kenyataan sebagai berikut:</p>
-      <div class="bap-money-row"><span class="bap-money-desc">1. Uang kertas lembaran sejumlah</span><span class="bap-money">Rp {{bapAmount .Data.UangKertas}}</span></div>
-      <div class="bap-money-row"><span class="bap-money-desc">2. Uang logam sejumlah</span><span class="bap-money">Rp {{bapAmount .Data.UangLogam}}</span></div>
-      <div class="bap-money-row"><span class="bap-money-desc">3. Pajak yang belum disetor sejumlah</span><span class="bap-money">Rp {{bapAmount .Data.PajakBelum}}</span></div>
-      <div class="bap-money-row"><span class="bap-money-desc">4. Saldo pada Bank sejumlah</span><span class="bap-money" style="text-decoration:underline">Rp {{bapAmount .Data.SaldoBank}} +</span></div>
-      <div class="bap-money-row"><span class="bap-money-desc">5. Total</span><span class="bap-money">Rp {{bapAmount .Data.Total}}</span></div>
-      <div class="bap-money-row"><span class="bap-money-desc">6. Saldo uang menurut buku kas umum</span><span class="bap-money">Rp {{bapAmount .Data.SaldoBuku}}</span></div>
-      <div class="bap-money-row"><span class="bap-money-desc">Perbedaan antara KAS dan BUKU sejumlah</span><span class="bap-money">Rp {{bapAmount .Data.Perbedaan}}</span></div>
+      <div class="bap-money-row"><span class="bap-money-desc">1. Uang kertas lembaran sejumlah</span><span class="bap-money">{{bapMoney .Data.UangKertas}}</span></div>
+      <div class="bap-money-row"><span class="bap-money-desc">2. Uang logam sejumlah</span><span class="bap-money">{{bapMoney .Data.UangLogam}}</span></div>
+      <div class="bap-money-row"><span class="bap-money-desc">3. Pajak yang belum disetor sejumlah</span><span class="bap-money">{{bapMoney .Data.PajakBelum}}</span></div>
+      <div class="bap-money-row"><span class="bap-money-desc">4. Saldo pada Bank sejumlah</span><span class="bap-money"{{if .Data.SaldoBank}} style="text-decoration:underline"{{end}}>{{bapMoney .Data.SaldoBank}}{{if .Data.SaldoBank}} +{{end}}</span></div>
+      <div class="bap-money-row"><span class="bap-money-desc">5. Total</span><span class="bap-money">{{bapMoney .Data.Total}}</span></div>
+      <div class="bap-money-row"><span class="bap-money-desc">6. Saldo uang menurut buku kas umum</span><span class="bap-money">{{bapMoney .Data.SaldoBuku}}</span></div>
+      <div class="bap-money-row"><span class="bap-money-desc">Perbedaan antara KAS dan BUKU sejumlah</span><span class="bap-money">{{bapMoney .Data.Perbedaan}}</span></div>
 
       <div class="bap-sig">
         <div class="bap-sig-row"><div class="bap-sig-left">{{.Data.ExaminerTitle}}</div><div class="bap-sig-right">{{.Data.BendaharaTitle}}</div></div>
