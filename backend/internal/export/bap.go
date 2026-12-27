@@ -5,6 +5,8 @@ import (
 	"bytes"
 	"fmt"
 	"strings"
+
+	"ebku/internal/money"
 )
 
 // bapSize adalah ukuran font (pt) seluruh isi Berita Acara Pemeriksaan Kas.
@@ -36,11 +38,11 @@ func bapMoneyText(c int64) string {
 	return FmtAmount(c)
 }
 
-// bapMoneyDisplay memformat nilai uang baris BAP: 0 -> "-" saja,
-// selain itu "Rp <jumlah>".
+// bapMoneyDisplay memformat nilai uang baris BAP: nilai yang setelah
+// pembulatan rupiah utuh menjadi 0 -> "Rp -", selain itu "Rp <jumlah>".
 func bapMoneyDisplay(c int64) string {
-	if c == 0 {
-		return "-"
+	if money.RoundInt(c) == 0 {
+		return "Rp -"
 	}
 	return "Rp " + bapMoneyText(c)
 }
@@ -133,15 +135,15 @@ func (r *pdfRender) renderBAP(d BAPKasData) error {
 		p.SetXY(descX, y)
 		p.CellFormat(moneyX-descX, lh, text, "", 0, "L", false, 0, "")
 		// Nilai uang "Rp [jumlah]" rata kiri di kolom uang (tab 6800 twips).
-		// Nilai 0 ditampilkan sebagai "-" saja.
+		// Nilai 0 ditampilkan sebagai "Rp -".
 		val := bapMoneyDisplay(amount)
-		if plus && amount != 0 {
+		if plus {
 			val += " +"
 		}
 		p.SetXY(moneyX, y)
 		p.CellFormat(usable-moneyX, lh, val, "", 0, "L", false, 0, "")
-		// Garis bawah hanya di bawah nilai uang Saldo pada Bank yang berisi.
-		if plus && amount != 0 {
+		// Garis bawah hanya di bawah nilai uang Saldo pada Bank.
+		if plus {
 			vw := r.p.GetStringWidth(val)
 			p.Line(moneyX, y+lh-0.4, moneyX+vw, y+lh-0.4)
 		}
@@ -254,11 +256,7 @@ func bapWordDocumentXML(d BAPKasData) string {
 	b.WriteString(bapMoneyLine("1", "Uang kertas lembaran sejumlah", val(d.UangKertas), false))
 	b.WriteString(bapMoneyLine("2", "Uang logam sejumlah", val(d.UangLogam), false))
 	b.WriteString(bapMoneyLine("3", "Pajak yang belum disetor sejumlah", val(d.PajakBelum), false))
-	saldoBank := val(d.SaldoBank)
-	if d.SaldoBank != 0 {
-		saldoBank += " +"
-	}
-	b.WriteString(bapMoneyLine("4", "Saldo pada Bank sejumlah", saldoBank, d.SaldoBank != 0))
+	b.WriteString(bapMoneyLine("4", "Saldo pada Bank sejumlah", val(d.SaldoBank)+" +", true))
 	b.WriteString(bapMoneyLine("5", "Total", val(d.Total), false))
 	b.WriteString(bapMoneyLine("6", "Saldo uang menurut buku kas umum", val(d.SaldoBuku), false))
 	b.WriteString(wp("", "", false, 0, 0, false))

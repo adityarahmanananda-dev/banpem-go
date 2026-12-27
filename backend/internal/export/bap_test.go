@@ -8,9 +8,11 @@ import (
 	"testing"
 )
 
-func TestBapMoneyDisplayZeroIsDash(t *testing.T) {
-	if got := bapMoneyDisplay(0); got != "-" {
-		t.Fatalf("bapMoneyDisplay(0) = %q, want %q", got, "-")
+func TestBapMoneyDisplayZeroIsRpDash(t *testing.T) {
+	for _, c := range []int64{0, -22, 22, 50, -50} {
+		if got := bapMoneyDisplay(c); got != "Rp -" {
+			t.Fatalf("bapMoneyDisplay(%d) = %q, want %q", c, got, "Rp -")
+		}
 	}
 	if got := bapMoneyDisplay(41600000); got != "Rp 416.000" {
 		t.Fatalf("bapMoneyDisplay(41600000) = %q, want %q", got, "Rp 416.000")
@@ -55,13 +57,13 @@ func TestBAPWordZeroAmountsUseDashOnly(t *testing.T) {
 	if doc == "" {
 		t.Fatal("word/document.xml tidak ditemukan")
 	}
-	if strings.Contains(doc, "Rp -") || strings.Contains(doc, "Rp 0") {
-		t.Fatalf("nilai nol masih diformat dengan Rp/0")
+	if strings.Contains(doc, "Rp 0") {
+		t.Fatalf("nilai nol masih diformat dengan Rp 0")
 	}
-	if strings.Contains(doc, "- +") {
-		t.Fatalf("nilai nol Saldo Bank masih memakai tanda +")
+	if !strings.Contains(doc, ">Rp -</w:t>") {
+		t.Fatalf("nilai nol tidak ditulis sebagai Rp -")
 	}
-	if !strings.Contains(doc, ">-</w:t>") {
-		t.Fatalf("nilai nol tidak ditulis sebagai strip")
+	if !strings.Contains(doc, ">Rp - +</w:t>") {
+		t.Fatalf("nilai nol Saldo Bank tidak ditulis sebagai Rp - +")
 	}
 }

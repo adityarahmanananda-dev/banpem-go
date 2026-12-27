@@ -36,14 +36,14 @@ func funcMap() template.FuncMap {
 		"adminFee": store.AdminFee,
 		"join":     strings.Join,
 		"bapAmount": func(c int64) string {
-			if c == 0 {
+			if money.RoundInt(c) == 0 {
 				return "-"
 			}
 			return money.FormatReport(c)
 		},
 		"bapMoney": func(c int64) string {
-			if c == 0 {
-				return "-"
+			if money.RoundInt(c) == 0 {
+				return "Rp -"
 			}
 			return "Rp " + money.FormatReport(c)
 		},

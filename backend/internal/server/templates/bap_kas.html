@@ -72,7 +72,7 @@
       <div class="bap-money-row"><span class="bap-money-desc">1. Uang kertas lembaran sejumlah</span><span class="bap-money">{{bapMoney .Data.UangKertas}}</span></div>
       <div class="bap-money-row"><span class="bap-money-desc">2. Uang logam sejumlah</span><span class="bap-money">{{bapMoney .Data.UangLogam}}</span></div>
       <div class="bap-money-row"><span class="bap-money-desc">3. Pajak yang belum disetor sejumlah</span><span class="bap-money">{{bapMoney .Data.PajakBelum}}</span></div>
-      <div class="bap-money-row"><span class="bap-money-desc">4. Saldo pada Bank sejumlah</span><span class="bap-money"{{if .Data.SaldoBank}} style="text-decoration:underline"{{end}}>{{bapMoney .Data.SaldoBank}}{{if .Data.SaldoBank}} +{{end}}</span></div>
+      <div class="bap-money-row"><span class="bap-money-desc">4. Saldo pada Bank sejumlah</span><span class="bap-money" style="text-decoration:underline">{{bapMoney .Data.SaldoBank}} +</span></div>
       <div class="bap-money-row"><span class="bap-money-desc">5. Total</span><span class="bap-money">{{bapMoney .Data.Total}}</span></div>
       <div class="bap-money-row"><span class="bap-money-desc">6. Saldo uang menurut buku kas umum</span><span class="bap-money">{{bapMoney .Data.SaldoBuku}}</span></div>
       <div class="bap-money-row"><span class="bap-money-desc">Perbedaan antara KAS dan BUKU sejumlah</span><span class="bap-money">{{bapMoney .Data.Perbedaan}}</span></div>
