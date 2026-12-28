@@ -248,14 +248,8 @@ type KomponenInput struct {
 
 func (s *Store) UpdateKomponen(ctx context.Context, bantuanID, id int64, nama string, pagu int64) error {
 	return s.WithBantuanTx(ctx, bantuanID, func(tx Tx) error {
-		var realisasi int64
-		if err := tx.QueryRow(ctx, `SELECT COALESCE(SUM(bruto),0) FROM trx_invoice_realisasi WHERE komponen_id=$1`,
-			id).Scan(&realisasi); err != nil {
-			return err
-		}
-		if pagu > 0 && realisasi > pagu {
-			return ErrBudgetExceeded
-		}
+		// Blokir perubahan pagu di bawah realisasi dilepas sementara agar pagu
+		// dapat disesuaikan setelah realisasi tagihan diinput.
 		_, err := tx.Exec(ctx, `UPDATE komponen ko SET nama=$3, pagu=$4
 			FROM aktivitas a, sub_kegiatan sk, kegiatan k
 			WHERE ko.id=$2 AND ko.aktivitas_id=a.id AND a.sub_kegiatan_id=sk.id

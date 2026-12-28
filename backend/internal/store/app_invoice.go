@@ -141,23 +141,8 @@ func saveRealisasi(ctx context.Context, q Querier, bantuanID, iid int64, rows []
 		if !ok {
 			return ErrInvalidInput
 		}
-		var pagu int64
-		if err := q.QueryRow(ctx, `SELECT pagu FROM komponen WHERE id=$1`, r.KomponenID).Scan(&pagu); err != nil {
-			return err
-		}
-		if pagu > 0 {
-			var used int64
-			if err := q.QueryRow(ctx, `SELECT COALESCE(SUM(r.bruto),0)
-				FROM trx_invoice_realisasi r
-				JOIN trx_invoice i ON i.id=r.invoice_id
-				WHERE r.komponen_id=$1 AND i.bantuan_id=$2 AND i.id<>$3`,
-				r.KomponenID, bantuanID, iid).Scan(&used); err != nil {
-				return err
-			}
-			if used+r.Bruto > pagu {
-				return ErrBudgetExceeded
-			}
-		}
+		// Validasi realisasi melebihi pagu sengaja dilepas sementara agar
+		// tagihan tetap dapat diinput sebelum nilai pagu anggaran final diketahui.
 		valid = append(valid, r)
 		total += r.Bruto
 	}
