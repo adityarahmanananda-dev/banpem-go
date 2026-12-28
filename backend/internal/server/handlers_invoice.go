@@ -115,7 +115,7 @@ func (s *Server) handleTagihanGet(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err, "/")
 		return
 	}
-	invoices, err := s.Store.ListInvoices(r.Context(), id, "sort")
+	invoices, err := s.Store.ListInvoices(r.Context(), id, "tanggal_bukti")
 	if err != nil {
 		s.fail(w, r, err, "/")
 		return
@@ -458,7 +458,7 @@ func (s *Server) handleTagihanDaftar(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err, "/")
 		return
 	}
-	invoices, err := s.Store.ListInvoices(r.Context(), id, "sort")
+	invoices, err := s.Store.ListInvoices(r.Context(), id, "tanggal_bukti")
 	if err != nil {
 		s.fail(w, r, err, "/")
 		return

@@ -544,7 +544,7 @@ func indentPivotLabel(label string, depth int) string {
 
 // buildDaftarTagihan membuat laporan Daftar Tagihan.
 func (s *Server) buildDaftarTagihan(ctx context.Context, b *store.Bantuan, tglCetak time.Time) (export.Report, error) {
-	invoices, err := s.Store.ListInvoices(ctx, b.ID, "sort")
+	invoices, err := s.Store.ListInvoices(ctx, b.ID, "tanggal_bukti")
 	if err != nil {
 		return export.Report{}, err
 	}

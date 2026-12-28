@@ -526,6 +526,9 @@ func (s *Store) ListInvoices(ctx context.Context, bantuanID int64, order string)
 	if order == "sort" {
 		sqlOrder = "ORDER BY sort_order, id"
 	}
+	if order == "tanggal_bukti" {
+		sqlOrder = "ORDER BY tanggal, nomor_bukti, id"
+	}
 	rows, err := s.Pool.Query(ctx, `SELECT id, bantuan_id, tanggal, nomor_bukti, uraian, bruto,
 		jenis_menu, flag_ppn, flag_pph, kategori_narasumber, tarif_pph, dpp, dpp_nilai_lain,
 		nilai_ppn, nilai_pph, jenis_pph, nilai_netto, nama_rekening, nomor_rekening,
