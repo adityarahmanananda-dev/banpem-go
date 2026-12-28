@@ -73,6 +73,22 @@
         <tr><td colspan="13" class="text-center text-muted">Belum ada tagihan.</td></tr>
         {{end}}
       </tbody>
+      {{if .Rows}}
+      <tfoot class="table-light fw-bold">
+        <tr>
+          <td colspan="4" class="text-end">TOTAL</td>
+          <td class="text-end text-nowrap">{{fmtMoney .TotalRow.Bruto}}</td>
+          <td class="text-end text-nowrap">{{fmtMoney .TotalRow.DPP}}</td>
+          <td class="text-end text-nowrap">{{fmtMoney .TotalRow.PPN}}</td>
+          <td class="text-end text-nowrap">{{fmtMoney .TotalRow.PPh21}}</td>
+          <td class="text-end text-nowrap">{{fmtMoney .TotalRow.PPh22}}</td>
+          <td class="text-end text-nowrap">{{fmtMoney .TotalRow.PPh23}}</td>
+          <td class="text-end text-nowrap">{{fmtMoney .TotalRow.PPh42}}</td>
+          <td class="text-end text-nowrap">{{fmtMoney .TotalRow.Total}}</td>
+          <td class="urutan-col d-none"></td>
+        </tr>
+      </tfoot>
+      {{end}}
     </table>
   </div>
 </div>

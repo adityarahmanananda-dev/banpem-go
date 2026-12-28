@@ -45,10 +45,22 @@ func (s *Server) handleRekapPajak(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err, "/")
 		return
 	}
+	var totalRow rekapRow
+	for _, rw := range rows {
+		totalRow.Bruto += rw.Bruto
+		totalRow.DPP += rw.DPP
+		totalRow.PPN += rw.PPN
+		totalRow.PPh21 += rw.PPh21
+		totalRow.PPh22 += rw.PPh22
+		totalRow.PPh23 += rw.PPh23
+		totalRow.PPh42 += rw.PPh42
+		totalRow.Total += rw.Total
+	}
 	ft, fm := s.getFlash(w, r)
 	data := struct {
 		baseView
 		Rows            []rekapRow
+		TotalRow        rekapRow
 		Setors          []store.Ledger
 		JasaGiro        []store.JasaGiro
 		TotalPemungutan int64
@@ -59,7 +71,7 @@ func (s *Server) handleRekapPajak(w http.ResponseWriter, r *http.Request) {
 	}{
 		baseView: baseView{Title: "Rekap Pajak", Active: "rekap-pajak", FlashType: ft, FlashMsg: fm,
 			Bantuan: &b, Summary: s.summary(r.Context(), id, &b), Q: map[string]string{}},
-		Rows: rows, Setors: setors, JasaGiro: jasas,
+		Rows: rows, TotalRow: totalRow, Setors: setors, JasaGiro: jasas,
 		TotalPemungutan: s.Store.TotalPemungutan(r.Context(), id),
 		TotalPenyetoran: s.Store.TotalSetorPajak(r.Context(), id),
 		TotalJasaGiro:   s.Store.TotalJasaGiro(r.Context(), id),
