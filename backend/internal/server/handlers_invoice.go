@@ -161,6 +161,7 @@ func (s *Server) handleTagihanTambahGet(w http.ResponseWriter, r *http.Request) 
 		s.fail(w, r, err, "/")
 		return
 	}
+	v.FlashType, v.FlashMsg = s.getFlash(w, r)
 	s.render(w, r, "tagihan_form.html", v)
 }
 
@@ -325,6 +326,7 @@ func (s *Server) handleTagihanEditGet(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err, "/")
 		return
 	}
+	v.FlashType, v.FlashMsg = s.getFlash(w, r)
 	s.render(w, r, "tagihan_form.html", v)
 }
 
