@@ -27,7 +27,7 @@ func (s *Server) bapKasData(ctx context.Context, b *store.Bantuan, tgl time.Time
 		DateText: fmt.Sprintf("Pada hari ini %s tanggal %d bulan %s tahun %d yang bertandatangan di bawah ini",
 			hariID[int(tgl.Weekday())+1], tgl.Day(), bulanID[int(tgl.Month())], tgl.Year()),
 		ExaminerName:   b.KepalaSekolah,
-		ExaminerTitle:  "Kepala " + sekolah,
+		ExaminerTitle:  "Kepala Sekolah " + sekolah,
 		ExaminerNIP:    b.NIPKepalaSekolah,
 		BendaharaName:  b.Bendahara,
 		BendaharaTitle: "Bendahara " + sekolah,

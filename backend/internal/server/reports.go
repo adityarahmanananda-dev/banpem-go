@@ -39,6 +39,18 @@ func tanggalID(t time.Time) string {
 	return fmt.Sprintf("%d %s %d", t.Day(), bulanID[int(t.Month())], t.Year())
 }
 
+// formatNIP menambahkan awalan "NIP " pada nomor induk pegawai bila belum ada.
+func formatNIP(nip string) string {
+	nip = strings.TrimSpace(nip)
+	if nip == "" {
+		return ""
+	}
+	if strings.HasPrefix(strings.ToUpper(nip), "NIP ") {
+		return nip
+	}
+	return "NIP " + nip
+}
+
 // sigData membangun blok tanda tangan dari bantuan. Nama sekolah dan kota
 // diambil dari data/config, bukan hardcode satu sekolah.
 func (s *Server) sigData(b *store.Bantuan, tanggalCetak time.Time) export.SigData {
@@ -49,12 +61,12 @@ func (s *Server) sigData(b *store.Bantuan, tanggalCetak time.Time) export.SigDat
 	}
 	return export.SigData{
 		DateText:  city + ", " + tanggalID(tanggalCetak),
-		HeadLeft:  "Kepala " + sekolah,
+		HeadLeft:  "Kepala Sekolah " + sekolah,
 		HeadRight: "Bendahara " + sekolah,
 		NameLeft:  b.KepalaSekolah,
 		NameRight: b.Bendahara,
-		NipLeft:   b.NIPKepalaSekolah,
-		NipRight:  b.NIPBendahara,
+		NipLeft:   formatNIP(b.NIPKepalaSekolah),
+		NipRight:  formatNIP(b.NIPBendahara),
 	}
 }
 
